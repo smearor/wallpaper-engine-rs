@@ -1,0 +1,22 @@
+[package]
+name = "wallpaper-engine-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Headless state machine of the wallpaper-engine daemon: TOML configuration loading and validation, playlist/scene registries, playback cursor and playlist rotation. Commands in, domain events out - no async, no I/O beyond config files, injected time."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+smearor-commons-geometry.workspace = true
+smearor-commons-layer.workspace = true
+smearor-commons-layout.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+tracing.workspace = true
+ulid.workspace = true
+wallpaper-engine-model.workspace = true

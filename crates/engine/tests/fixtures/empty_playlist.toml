@@ -1,0 +1,10 @@
+active_scene = "main"
+
+[[playlists]]
+name = "empty"
+kind = "image"
+items = []
+
+[[scenes]]
+name = "main"
+content = { playlist = "empty" }

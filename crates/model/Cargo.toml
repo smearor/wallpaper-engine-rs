@@ -1,0 +1,29 @@
+[package]
+name = "wallpaper-engine-model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Strict domain model of the wallpaper-engine daemon: sources, playlists, scenes, commands, events and snapshots. Free of GUI and transport dependencies - async-graphql, schemars and zvariant bindings are feature-gated."
+
+[features]
+async-graphql = ["dep:async-graphql", "smearor-commons-geometry/async-graphql", "smearor-commons-layout/async-graphql"]
+schemars = ["dep:schemars", "smearor-commons-geometry/schemars", "smearor-commons-layout/schemars"]
+zbus = ["dep:zvariant", "smearor-commons-geometry/zbus", "smearor-commons-layout/zbus"]
+
+[dependencies]
+async-graphql = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+smearor-commons-geometry.workspace = true
+smearor-commons-layer.workspace = true
+smearor-commons-layout.workspace = true
+thiserror.workspace = true
+zvariant = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true

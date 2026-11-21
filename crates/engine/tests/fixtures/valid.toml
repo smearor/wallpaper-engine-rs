@@ -1,0 +1,56 @@
+active_scene = "desk"
+
+[layer]
+layer = "bottom"
+namespace = "wallpaper"
+exclusive_zone = 0
+
+[interaction]
+enabled = true
+endpoint = "http://localhost:8080/graphql"
+
+[[playlists]]
+name = "nature"
+kind = "image"
+order = "shuffle"
+repeat = "all"
+default_duration_s = 300
+items = [
+  { id = "forest", image = "~/Pictures/wall/forest.jpg" },
+  { id = "lake", image = "~/Pictures/wall/lake.jpg", duration_s = 120 },
+  { id = "mountain", image = "~/Pictures/wall/mountain.jpg" },
+]
+
+[[playlists]]
+name = "lofi"
+kind = "video"
+repeat = "all"
+items = [ { id = "lofi-loop", video = "~/Videos/wall/lofi-loop.mp4", loop = true } ]
+
+[[playlists]]
+name = "ambient"
+kind = "effect"
+default_duration_s = 600
+items = [
+  { id = "water", effect = "water", params = { ripple_density = 1.0 } },
+  { id = "space", effect = "space" },
+]
+
+[[rotations]]
+name = "daycycle"
+transition = "crossfade"
+entries = [
+  { playlist = "nature", duration_s = 3600 },
+  { playlist = "ambient", duration_s = 1800 },
+]
+
+[[scenes]]
+name = "desk"
+content = { rotation = "daycycle" }
+orientation = { seat = "south" }
+transition = { kind = "crossfade", duration_ms = 800 }
+
+[[scenes]]
+name = "presentation"
+content = { playlist = "nature" }
+orientation = { degrees = 180 }

@@ -1,0 +1,13 @@
+active_scene = "main"
+
+[[playlists]]
+name = "broken"
+kind = "mixed"
+items = [
+  { duration_s = 60 },
+  { image = "a.jpg", video = "b.mp4" },
+]
+
+[[scenes]]
+name = "main"
+content = { playlist = "broken" }
