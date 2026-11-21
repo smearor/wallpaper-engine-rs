@@ -1,0 +1,27 @@
+[package]
+name = "wallpaper-engine-daemon"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "wallpaperd: daemon entry point - engine runtime on a Tokio thread, GTK renderer on the main thread"
+
+[[bin]]
+name = "wallpaperd"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+miette.workspace = true
+smearor-commons-geometry.workspace = true
+smearor-commons-layer.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+wallpaper-engine-engine.workspace = true
+wallpaper-engine-gtk.workspace = true
+wallpaper-engine-model.workspace = true
+wallpaper-engine-runtime.workspace = true

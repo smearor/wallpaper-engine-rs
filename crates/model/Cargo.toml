@@ -11,11 +11,13 @@ description = "Strict domain model of the wallpaper-engine daemon: sources, play
 
 [features]
 async-graphql = ["dep:async-graphql", "smearor-commons-geometry/async-graphql", "smearor-commons-layout/async-graphql"]
+gtk4 = ["dep:gtk4"]
 schemars = ["dep:schemars", "smearor-commons-geometry/schemars", "smearor-commons-layout/schemars"]
 zbus = ["dep:zvariant", "smearor-commons-geometry/zbus", "smearor-commons-layout/zbus"]
 
 [dependencies]
 async-graphql = { workspace = true, optional = true }
+gtk4 = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true

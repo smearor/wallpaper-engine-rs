@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `wallpaper-engine-engine` crate: headless deterministic state machine with TOML config loading/validation, playlist manager (sequential/shuffle with injected seed, repeat modes), scene manager, playback controller, rotation scheduler
   - Injected `Instant` timing and seeded shuffle for deterministic tests; suspend/resume lifecycle support
   - Integration tests and TOML fixtures covering config validation, playback traversal, tick advancement, rotation switching, CRUD and error paths
+- Phase 2 implementation (daemon runtime + GTK renderer):
+  - `WallpaperSnapshot` carries renderer state: `current_item`/`next_item` (prefetch hint), full `Transition`, `orientation`, `fit_mode`, `layer`; `PlaybackController::peek_next` exposes the upcoming item without advancing
+  - `TransitionDuration` newtype wrapping `Duration` (ms wire format, zero allowed for instant cuts), replacing the raw `duration_ms: u64`
+  - `wallpaper-engine-runtime` crate: `WallpaperRuntime` + `WallpaperHandle` - single command path (`mpsc` 64), domain events (`broadcast` 256), snapshot `watch`, `notify_item_ended`, deadline-driven select loop with suspend-frozen timing, `send_confirmed` for interface confirmations; paused-time Tokio tests
+  - `wallpaper-engine-gtk` crate: `run_gui`/`GuiOptions`, layer-shell `Bottom` surface with empty input region and regular-window fallback, `RotationHost` on `smearor-wrot-rotation`'s `RotationWidget`, `ImageRenderer` with background-thread prefetch cache, `TransitionLayer` on `gtk4::Stack` (crossfade/slide/rotate, two-phase fade-through-black), `WallpaperSync` reconciling snapshots including suspend teardown and resume rebuild
+  - `wallpaper-engine-daemon` crate: `wallpaperd` binary - clap flags (`--config`, `--headless`, `--hidden`, `--window`, layer overrides, `--seed`), `LayerConfig::merge` for CLI-over-config, miette error paths, engine runtime on a Tokio thread + GTK on the main thread
 
 ### Changed
 

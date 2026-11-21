@@ -45,6 +45,7 @@ use wallpaper_engine_model::LifecycleState;
 use wallpaper_engine_model::PlaybackState;
 use wallpaper_engine_model::Playlist;
 use wallpaper_engine_model::PlaylistId;
+use wallpaper_engine_model::PlaylistItem;
 use wallpaper_engine_model::PlaylistRotation;
 use wallpaper_engine_model::RotationName;
 use wallpaper_engine_model::Scene;
@@ -229,13 +230,16 @@ impl Engine {
             active_scene: self.scenes.active_id().clone(),
             active_playlist: self.active_playlist_id(),
             current_wallpaper: self.current_item_id(),
+            current_item: self.active_playlist().and_then(|playlist| self.playback.current(playlist)).cloned(),
+            next_item: self.next_item(),
             playback: self.playback_state,
             orientation: self.orientation,
-            transition: self.transition.kind,
+            transition: self.transition,
             fit_mode: self.fit_mode,
             volume: self.volume,
             visible: self.visible,
             lifecycle: self.lifecycle,
+            layer: self.effective_layer(),
         }
     }
 
@@ -600,6 +604,13 @@ impl Engine {
         self.active_playlist()
             .and_then(|playlist| self.playback.current(playlist))
             .map(|item| item.id.clone())
+    }
+
+    /// The item the next natural advance lands on (snapshot prefetch
+    /// hint).
+    fn next_item(&self) -> Option<PlaylistItem> {
+        let playlist = self.active_playlist()?;
+        self.playback.peek_next(playlist).and_then(|index| playlist.items.get(index)).cloned()
     }
 
     /// The playlist id currently being played.

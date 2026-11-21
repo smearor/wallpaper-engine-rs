@@ -15,6 +15,8 @@ homepage = "https://smearor.io/"
 # workspace crates
 wallpaper-engine-model = { path = "crates/model" }
 wallpaper-engine-engine = { path = "crates/engine" }
+wallpaper-engine-runtime = { path = "crates/runtime" }
+wallpaper-engine-gtk = { path = "crates/gtk" }
 # smearor-commons (shared primitives)
 smearor-commons-animation = { git = "https://github.com/smearor/smearor-commons.git" }
 smearor-commons-buffer = { git = "https://github.com/smearor/smearor-commons.git" }

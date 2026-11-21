@@ -22,3 +22,18 @@ pub enum TransitionKind {
     /// Rotate between items (RotationWidget path).
     Rotate,
 }
+
+/// `Zoom` and `Fade` have no `StackTransitionType` equivalent and
+/// fall back to `Crossfade` (`Fade` plays two-phase through a black
+/// page in the renderer; zero-duration `Fade` degrades to a plain
+/// crossfade).
+#[cfg(feature = "gtk4")]
+impl From<TransitionKind> for gtk4::StackTransitionType {
+    fn from(kind: TransitionKind) -> Self {
+        match kind {
+            TransitionKind::None | TransitionKind::Fade | TransitionKind::Crossfade | TransitionKind::Zoom => Self::Crossfade,
+            TransitionKind::Slide => Self::SlideLeft,
+            TransitionKind::Rotate => Self::RotateLeft,
+        }
+    }
+}

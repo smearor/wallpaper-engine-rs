@@ -115,6 +115,31 @@ impl PlaybackController {
         self.current_index().and_then(|index| playlist.items.get(index))
     }
 
+    /// The index the next *natural* advance lands on - the prefetch
+    /// hint. `None` when the playlist would end (`RepeatMode::Off` at
+    /// the tail). Mirrors [`Self::natural_advance`] without mutating;
+    /// for `Shuffle` + `RepeatMode::All` the reshuffle is simulated
+    /// on a copy of the RNG state.
+    pub(crate) fn peek_next(&self, playlist: &Playlist) -> Option<usize> {
+        let effective_repeat = match self.current(playlist) {
+            Some(item) if item.loop_item => RepeatMode::One,
+            _ => playlist.repeat,
+        };
+        match effective_repeat {
+            RepeatMode::One => self.current_index(),
+            _ if self.cursor + 1 < self.order.len() => self.order.get(self.cursor + 1).copied(),
+            RepeatMode::All => {
+                if playlist.order == PlayOrder::Shuffle && self.order.len() > 1 {
+                    let mut rng_state = self.rng_state;
+                    Self::shuffled_with(&mut rng_state, self.order.len(), self.current_index()).first().copied()
+                } else {
+                    self.order.first().copied()
+                }
+            }
+            RepeatMode::Off => None,
+        }
+    }
+
     /// Advances after the current item ended naturally (duration
     /// reached or intrinsic end signal), honouring `loop` items and
     /// the playlist's `RepeatMode`.
@@ -156,28 +181,32 @@ impl PlaybackController {
     /// `exclude_first` keeps the previously-current item out of the
     /// first slot on reshuffles (no immediate repeat).
     fn shuffled(&mut self, len: usize, exclude_first: Option<usize>) -> Vec<usize> {
+        Self::shuffled_with(&mut self.rng_state, len, exclude_first)
+    }
+
+    /// The shuffle algorithm on an explicit RNG state - callers
+    /// simulate draws without mutating `self` (see `peek_next`).
+    fn shuffled_with(rng_state: &mut u64, len: usize, exclude_first: Option<usize>) -> Vec<usize> {
         let mut order: Vec<usize> = (0..len).collect();
         for i in (1..len).rev() {
-            let j = (self.next_rng() % (i as u64 + 1)) as usize;
+            let j = (Self::next_rng(rng_state) % (i as u64 + 1)) as usize;
             order.swap(i, j);
         }
         if let Some(excluded) = exclude_first
             && len > 1
             && order.first() == Some(&excluded)
         {
-            let swap_at = (self.next_rng() % (len as u64 - 1)) as usize + 1;
+            let swap_at = (Self::next_rng(rng_state) % (len as u64 - 1)) as usize + 1;
             order.swap(0, swap_at);
         }
         order
     }
 
     /// xorshift64* - deterministic shuffle RNG without a `rand` dep.
-    fn next_rng(&mut self) -> u64 {
-        let mut state = self.rng_state;
-        state ^= state >> 12;
-        state ^= state << 25;
-        state ^= state >> 27;
-        self.rng_state = state;
+    fn next_rng(state: &mut u64) -> u64 {
+        *state ^= *state >> 12;
+        *state ^= *state << 25;
+        *state ^= *state >> 27;
         state.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
 }

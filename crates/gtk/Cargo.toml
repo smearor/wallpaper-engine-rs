@@ -1,0 +1,25 @@
+[package]
+name = "wallpaper-engine-gtk"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Daemon-internal GTK4 renderer: layer-shell wallpaper surface, rotation host, image and transition layers"
+
+[dependencies]
+cairo-rs.workspace = true
+gio.workspace = true
+glib.workspace = true
+gtk4.workspace = true
+gtk4-layer-shell.workspace = true
+smearor-commons-animation.workspace = true
+smearor-commons-geometry.workspace = true
+smearor-commons-layer = { workspace = true, features = ["gtk4-layer-shell"] }
+smearor-commons-layout.workspace = true
+smearor-wrot-rotation.workspace = true
+tracing.workspace = true
+wallpaper-engine-model = { workspace = true, features = ["gtk4"] }
+wallpaper-engine-runtime.workspace = true

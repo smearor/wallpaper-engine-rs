@@ -18,3 +18,17 @@ pub enum FitMode {
     /// Repeat the image at native size.
     Tile,
 }
+
+/// `Tile` has no `ContentFit` equivalent (`Picture` cannot tile) and
+/// falls back to `Cover`.
+#[cfg(feature = "gtk4")]
+impl From<FitMode> for gtk4::ContentFit {
+    fn from(fit: FitMode) -> Self {
+        match fit {
+            FitMode::Fill => Self::Cover,
+            FitMode::Fit => Self::Contain,
+            FitMode::Stretch => Self::Fill,
+            FitMode::Tile => Self::Cover,
+        }
+    }
+}

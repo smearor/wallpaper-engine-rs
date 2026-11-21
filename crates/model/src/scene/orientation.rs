@@ -26,3 +26,41 @@ impl Default for SceneOrientation {
         Self::Degrees(Rotation::ZERO)
     }
 }
+
+/// Resolves the orientation to a `Rotation`: `Seat` maps through
+/// `TableSide::to_quarter_turn` (the offset within an edge does not
+/// change the viewing angle), `Degrees` passes through.
+impl From<SceneOrientation> for Rotation {
+    fn from(orientation: SceneOrientation) -> Self {
+        match orientation {
+            SceneOrientation::Seat(seat) => Self::QuarterTurn(seat.side.to_quarter_turn()),
+            SceneOrientation::Degrees(rotation) => rotation,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use smearor_commons_geometry::QuarterTurn;
+    use smearor_commons_geometry::RotationRad;
+    use smearor_commons_layout::TableSide;
+
+    #[test]
+    fn seat_maps_to_quarter_turn() {
+        assert_eq!(
+            Rotation::from(SceneOrientation::Seat(Seat::center(TableSide::Left))),
+            Rotation::QuarterTurn(QuarterTurn::Deg90)
+        );
+        assert_eq!(
+            Rotation::from(SceneOrientation::Seat(Seat::center(TableSide::Top))),
+            Rotation::QuarterTurn(QuarterTurn::Deg180)
+        );
+    }
+
+    #[test]
+    fn degrees_pass_through() {
+        let free = Rotation::Free(RotationRad::from_degrees(42.0));
+        assert_eq!(Rotation::from(SceneOrientation::Degrees(free)), free);
+    }
+}
