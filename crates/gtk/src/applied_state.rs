@@ -1,5 +1,7 @@
 use smearor_commons_layer::LayerConfig;
+use wallpaper_engine_model::PlaybackState;
 use wallpaper_engine_model::SceneOrientation;
+use wallpaper_engine_model::Volume;
 use wallpaper_engine_model::WallpaperId;
 
 /// The snapshot fields already reflected on the surface.
@@ -15,4 +17,8 @@ pub struct AppliedState {
     pub orientation: Option<SceneOrientation>,
     /// The layer-shell configuration the surface was built with.
     pub layer: Option<LayerConfig>,
+    /// The volume applied to the current video stream.
+    pub volume: Option<Volume>,
+    /// The playback state applied to the current video stream.
+    pub playback: Option<PlaybackState>,
 }

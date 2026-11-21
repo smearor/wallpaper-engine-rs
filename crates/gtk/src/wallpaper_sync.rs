@@ -6,6 +6,7 @@ use crate::layer_surface;
 use crate::rotation_host::RotationHost;
 use crate::surface_state::SurfaceState;
 use crate::transition_layer::TransitionLayer;
+use crate::video_renderer::VideoRenderer;
 use cairo::Region;
 use gtk4::Application;
 use gtk4::ApplicationWindow;
@@ -19,6 +20,8 @@ use tracing::info;
 use tracing::warn;
 use wallpaper_engine_model::LifecycleState;
 use wallpaper_engine_model::WallpaperSnapshot;
+use wallpaper_engine_model::WallpaperSource;
+use wallpaper_engine_runtime::WallpaperHandle;
 
 /// Mirrors `WallpaperSnapshot` onto the GTK surface.
 ///
@@ -38,6 +41,8 @@ pub struct WallpaperSync {
     options: GuiOptions,
     /// Image item renderer with prefetch cache.
     images: Rc<ImageRenderer>,
+    /// Video stream renderer (EOS end-signal needs the handle).
+    videos: Rc<VideoRenderer>,
     /// The live surface, `None` while suspended.
     surface: RefCell<Option<SurfaceState>>,
     /// Keeps the main loop alive while no window exists.
@@ -48,12 +53,14 @@ pub struct WallpaperSync {
 
 impl WallpaperSync {
     /// Creates the synchronizer; nothing is rendered until the first
-    /// `apply_snapshot`.
-    pub fn new(app: Application, options: GuiOptions) -> Self {
+    /// `apply_snapshot`. `handle` feeds renderer end-signals (video
+    /// EOS) back to the engine.
+    pub fn new(app: Application, handle: WallpaperHandle, options: GuiOptions) -> Self {
         Self {
             app,
             options,
             images: Rc::new(ImageRenderer::new()),
+            videos: Rc::new(VideoRenderer::new(handle)),
             surface: RefCell::new(None),
             hold_guard: RefCell::new(None),
             applied: RefCell::new(AppliedState::default()),
@@ -79,8 +86,9 @@ impl WallpaperSync {
         surface.window.set_visible(snapshot.visible);
         self.apply_orientation(surface, snapshot);
         self.apply_item(surface, snapshot);
+        self.apply_playback(snapshot);
         if let Some(next) = &snapshot.next_item {
-            self.images.prefetch(next);
+            self.prefetch(next);
         }
     }
 
@@ -101,9 +109,43 @@ impl WallpaperSync {
         }
         self.applied.borrow_mut().wallpaper = snapshot.current_wallpaper.clone();
         let Some(item) = &snapshot.current_item else { return };
-        match self.images.paintable_for(item) {
+        match self.paintable_for(item) {
             Some(paintable) => surface.content.show(&paintable, snapshot.fit_mode, &snapshot.transition),
             None => warn!(item = ?item.id, "no renderer produced a paintable - item skipped"),
+        }
+    }
+
+    /// Dispatches `item` to the renderer for its source variant.
+    /// `Effect`, `Application` and `Menu` land in later phases.
+    fn paintable_for(&self, item: &wallpaper_engine_model::PlaylistItem) -> Option<gtk4::gdk::Paintable> {
+        match &item.source {
+            WallpaperSource::Image { .. } => self.images.paintable_for(item),
+            WallpaperSource::Video { .. } => self.videos.paintable_for(item),
+            source => {
+                warn!(?source, "unsupported wallpaper source - renderer lands in a later phase");
+                None
+            }
+        }
+    }
+
+    /// Prefetches `item` on all renderers - each picks the sources it
+    /// handles (image bytes or a staged `MediaFile`).
+    fn prefetch(&self, item: &wallpaper_engine_model::PlaylistItem) {
+        self.images.prefetch(item);
+        self.videos.prefetch(item);
+    }
+
+    /// Applies volume and playback state changes to the current
+    /// video stream.
+    fn apply_playback(&self, snapshot: &WallpaperSnapshot) {
+        let mut applied = self.applied.borrow_mut();
+        if applied.volume != Some(snapshot.volume) {
+            self.videos.set_volume(snapshot.volume);
+            applied.volume = Some(snapshot.volume);
+        }
+        if applied.playback != Some(snapshot.playback) {
+            self.videos.set_playback(snapshot.playback);
+            applied.playback = Some(snapshot.playback);
         }
     }
 
@@ -154,6 +196,8 @@ impl WallpaperSync {
             // orientation animation.
             orientation: Some(snapshot.orientation),
             layer: Some(self.effective_layer(snapshot)),
+            volume: None,
+            playback: None,
         };
         self.surface.replace(Some(SurfaceState { window, rotation, content }));
         self.hold_guard.take();

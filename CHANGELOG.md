@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `wallpaper-engine-runtime` crate: `WallpaperRuntime` + `WallpaperHandle` - single command path (`mpsc` 64), domain events (`broadcast` 256), snapshot `watch`, `notify_item_ended`, deadline-driven select loop with suspend-frozen timing, `send_confirmed` for interface confirmations; paused-time Tokio tests
   - `wallpaper-engine-gtk` crate: `run_gui`/`GuiOptions`, layer-shell `Bottom` surface with empty input region and regular-window fallback, `RotationHost` on `smearor-wrot-rotation`'s `RotationWidget`, `ImageRenderer` with background-thread prefetch cache, `TransitionLayer` on `gtk4::Stack` (crossfade/slide/rotate, two-phase fade-through-black), `WallpaperSync` reconciling snapshots including suspend teardown and resume rebuild
   - `wallpaper-engine-daemon` crate: `wallpaperd` binary - clap flags (`--config`, `--headless`, `--hidden`, `--window`, layer overrides, `--seed`), `LayerConfig::merge` for CLI-over-config, miette error paths, engine runtime on a Tokio thread + GTK on the main thread
+- Phase 3 implementation (GPU video path):
+  - `wallpaper-engine-model`: `gtk4` feature gate with `From<FitMode> for ContentFit` and `From<TransitionKind> for StackTransitionType` conversions (commons convention: pure core, feature-gated bindings); `From<SceneOrientation> for Rotation`
+  - `VideoRenderer` (`crates/gtk`): `gtk4::MediaFile` streams GPU-end-to-end (VA-API/dmabuf decode into GSK GL textures, no CPU roundtrip); `loop_item` → `MediaStream::set_loop`, `ended` → `notify_item_ended` engine advance, stream errors warn and skip to the next item; `set_volume`/`set_playback` (`Stopped` rewinds), single-entry `MediaFile` prefetch cache; suspend drops the stream with the surface, resume restarts the item
+  - `WallpaperSync` dispatches `WallpaperSource` variants to image/video renderers and applies `volume`/`playback` diffs; shared `expand_tilde` helper
 
 ### Changed
 

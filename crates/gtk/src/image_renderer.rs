@@ -1,4 +1,5 @@
 use crate::content_renderer::ContentRenderer;
+use crate::paths::expand_tilde;
 use gtk4::gdk::Paintable;
 use gtk4::gdk::Texture;
 use gtk4::glib;
@@ -60,7 +61,13 @@ impl ContentRenderer for ImageRenderer {
         // The cache intentionally stays cold for misses - the read
         // already happened here; keeping it would double memory for
         // rarely revisited items.
-        Texture::from_filename(&path).ok().map(|texture| texture.upcast())
+        match Texture::from_filename(&path) {
+            Ok(texture) => Some(texture.upcast()),
+            Err(e) => {
+                tracing::warn!(?path, %e, "image decode failed");
+                None
+            }
+        }
     }
 
     fn prefetch(self: &Rc<Self>, item: &PlaylistItem) {
@@ -80,33 +87,5 @@ impl ContentRenderer for ImageRenderer {
                 this.cache.borrow_mut().insert(path, bytes);
             }
         });
-    }
-}
-
-/// Expands a leading `~/` against `$HOME`; other paths pass through.
-fn expand_tilde(path: &std::path::Path) -> PathBuf {
-    match path.to_str() {
-        Some(rest) if rest == "~" || rest.starts_with("~/") => std::env::var("HOME")
-            .map(|home| PathBuf::from(home).join(rest.trim_start_matches("~/")))
-            .unwrap_or_else(|_| path.to_path_buf()),
-        _ => path.to_path_buf(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn expands_tilde_to_home() {
-        let expanded = expand_tilde(std::path::Path::new("~/Pictures/a.jpg"));
-        let home = std::env::var("HOME").expect("HOME set");
-        assert_eq!(expanded, PathBuf::from(home).join("Pictures/a.jpg"));
-    }
-
-    #[test]
-    fn absolute_paths_pass_through() {
-        let path = std::path::Path::new("/opt/wall/a.jpg");
-        assert_eq!(expand_tilde(path), PathBuf::from("/opt/wall/a.jpg"));
     }
 }

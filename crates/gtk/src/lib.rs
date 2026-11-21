@@ -15,10 +15,12 @@ mod generation_counter;
 mod gui_options;
 mod image_renderer;
 mod layer_surface;
+mod paths;
 mod pending_item;
 mod rotation_host;
 mod surface_state;
 mod transition_layer;
+mod video_renderer;
 mod wallpaper_sync;
 
 pub use content_renderer::ContentRenderer;
@@ -56,7 +58,7 @@ pub fn run_gui(handle: WallpaperHandle, options: GuiOptions) -> glib::ExitCode {
 /// `start_hidden`, then follow the snapshot channel.
 fn activate(app: &Application, handle: WallpaperHandle, options: GuiOptions) {
     install_stylesheet();
-    let sync = Rc::new(WallpaperSync::new(app.clone(), options.clone()));
+    let sync = Rc::new(WallpaperSync::new(app.clone(), handle.clone(), options.clone()));
     sync.apply_snapshot(&handle.snapshot());
     if options.start_hidden {
         let _ = handle.try_send_command(WallpaperCommand::SetVisible(false));
