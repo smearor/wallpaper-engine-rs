@@ -2,6 +2,7 @@ use clap::Parser;
 use smearor_commons_geometry::Pixels;
 use smearor_commons_layer::LayerConfig;
 use smearor_commons_layer::SmearorLayer;
+use std::net::SocketAddr;
 use std::path::PathBuf;
 
 /// Command line arguments for `wallpaperd`.
@@ -42,6 +43,19 @@ pub struct Args {
     /// Deterministic seed for playlist shuffle.
     #[arg(long, default_value_t = 0)]
     pub seed: u64,
+    /// GraphQL listen address (`http://ADDR/graphql`, subscriptions
+    /// over `ws://ADDR/graphql`). Omit to disable the endpoint; bare
+    /// `--graphql-listen` binds the default `0.0.0.0:7180`.
+    #[arg(long, num_args = 0..=1, default_missing_value = "0.0.0.0:7180")]
+    pub graphql_listen: Option<SocketAddr>,
+    /// Expose `io.smearor.WallPaperEngine1` on the session bus.
+    #[arg(long)]
+    pub dbus: bool,
+    /// MCP listen address for remote agents (streamable HTTP). Omit
+    /// to disable; `wallpaperd-mcp` on stdio stays a separate
+    /// binary. Bare `--mcp-listen` binds the default `0.0.0.0:7190`.
+    #[arg(long, num_args = 0..=1, default_missing_value = "0.0.0.0:7190")]
+    pub mcp_listen: Option<SocketAddr>,
 }
 
 impl Args {

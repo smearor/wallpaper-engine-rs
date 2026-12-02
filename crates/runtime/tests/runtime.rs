@@ -131,7 +131,7 @@ async fn send_confirmed_returns_event_and_snapshot() {
         .send_confirmed(WallpaperCommand::Next, |event| matches!(event, DomainEvent::WallpaperChanged { .. }))
         .await
         .expect("confirmed");
-    assert!(matches!(confirmed.event, DomainEvent::WallpaperChanged { .. }));
+    assert!(matches!(confirmed.event, Some(DomainEvent::WallpaperChanged { .. })));
     assert_eq!(confirmed.snapshot.current_wallpaper, Some(WallpaperId::new("b")));
     drop(handle);
     task.await.expect("runtime ends");

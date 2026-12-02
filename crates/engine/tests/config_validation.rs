@@ -1,10 +1,11 @@
+use smearor_commons_layout::{TableAnchor, TableSide};
 use std::path::PathBuf;
 use wallpaper_engine_engine::Config;
 use wallpaper_engine_engine::ConfigFile;
 use wallpaper_engine_engine::EngineError;
-use wallpaper_engine_model::ModelError;
 use wallpaper_engine_model::PlaylistId;
 use wallpaper_engine_model::SceneId;
+use wallpaper_engine_model::{ModelError, SceneOrientation};
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
@@ -29,7 +30,7 @@ fn valid_fixture_validates() {
     assert_eq!(params.as_value()["ripple_density"], serde_json::json!(1.0));
     // Seat name "south" maps to the bottom table side.
     let desk = config.scenes.iter().find(|scene| scene.id == SceneId::new("desk")).expect("desk");
-    assert!(matches!(desk.orientation, wallpaper_engine_model::SceneOrientation::Seat(seat) if seat.side == smearor_commons_layout::TableSide::Bottom));
+    assert!(matches!(desk.orientation, SceneOrientation::Seat(seat) if seat.anchor == TableAnchor::Side(TableSide::Bottom)));
 }
 
 #[test]

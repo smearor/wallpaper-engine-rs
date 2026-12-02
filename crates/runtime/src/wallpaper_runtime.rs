@@ -1,4 +1,5 @@
 use crate::WallpaperHandle;
+use crate::command_envelope::CommandEnvelope;
 use tokio::sync::broadcast;
 use tokio::sync::mpsc;
 use tokio::sync::watch;
@@ -6,7 +7,6 @@ use tokio::time::Instant;
 use tracing::warn;
 use wallpaper_engine_engine::Engine;
 use wallpaper_engine_model::DomainEvent;
-use wallpaper_engine_model::WallpaperCommand;
 use wallpaper_engine_model::WallpaperSnapshot;
 
 /// Default capacity of the broadcast event channel.
@@ -37,7 +37,7 @@ pub struct WallpaperRuntime {
     /// The authoritative headless state machine.
     engine: Engine,
     /// Receiving half of the command channel - drained by the loop.
-    commands: mpsc::Receiver<WallpaperCommand>,
+    commands: mpsc::Receiver<CommandEnvelope>,
     /// Receiving half of the renderer end-signal channel.
     item_end: mpsc::Receiver<()>,
     /// Broadcast channel for `DomainEvent`s.
@@ -69,14 +69,24 @@ impl WallpaperRuntime {
         let mut due = self.next_due();
         loop {
             tokio::select! {
-                command = self.commands.recv() => {
-                    match command {
-                        Some(command) => {
+                envelope = self.commands.recv() => {
+                    match envelope {
+                        Some(envelope) => {
                             let now = Instant::now().into_std();
-                            match self.engine.apply(&command, now) {
-                                Ok(events) => self.publish(events),
-                                Err(error) => warn!(%error, "wallpaper command rejected"),
-                            }
+                            let ack = match self.engine.apply(&envelope.command, now) {
+                                Ok(events) => {
+                                    self.publish(events);
+                                    Ok(())
+                                }
+                                Err(error) => {
+                                    warn!(%error, "wallpaper command rejected");
+                                    Err(error)
+                                }
+                            };
+                            // The ack resolves after publish, so a
+                            // `send_confirmed` sees the events and the
+                            // snapshot of its own application.
+                            let _ = envelope.ack.send(ack);
                         }
                         None => break,
                     }

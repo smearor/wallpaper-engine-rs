@@ -240,6 +240,9 @@ impl Engine {
             visible: self.visible,
             lifecycle: self.lifecycle,
             layer: self.effective_layer(),
+            playlists: self.playlists.all().cloned().collect(),
+            rotations: self.rotations.values().cloned().collect(),
+            scenes: self.scenes.all().cloned().collect(),
         }
     }
 

@@ -7,7 +7,7 @@ use wallpaper_engine_model::SceneOrientation;
 ///
 /// Maps `SceneOrientation` onto the widget's domain rotation: a
 /// `Seat` binding resolves through `TableSide::to_quarter_turn`
-/// (commons-layout), free `Degrees` pass through as `Rotation`.
+/// (commons-layout - quarter turns for edge seats, diagonal eighth turns for corner seats), free `Degrees` pass through as `Rotation`.
 /// Orientation changes go through
 /// `RotationWidget::set_rotation_with_animation` - the three-phase
 /// rotate/zoom is built into the widget.

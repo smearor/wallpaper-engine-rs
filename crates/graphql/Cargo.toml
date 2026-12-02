@@ -1,0 +1,26 @@
+[package]
+name = "wallpaper-engine-graphql"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "GraphQL interface for the wallpaper engine daemon: queries, confirmed mutations, event/snapshot subscriptions"
+
+[dependencies]
+async-graphql.workspace = true
+async-graphql-axum.workspace = true
+axum.workspace = true
+futures-core.workspace = true
+serde_json.workspace = true
+smearor-commons-geometry.workspace = true
+smearor-commons-layout.workspace = true
+ulid.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tracing.workspace = true
+wallpaper-engine-engine.workspace = true
+wallpaper-engine-model = { workspace = true, features = ["async-graphql"] }
+wallpaper-engine-runtime.workspace = true

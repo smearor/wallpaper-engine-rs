@@ -66,7 +66,7 @@ impl TransitionLayer {
         self.generation.set(generation);
         self.pending.take();
         let picture = picture_for(paintable, fit);
-        let duration = transition.duration();
+        let duration = transition.as_duration();
         match transition.kind {
             TransitionKind::Fade if !duration.is_zero() => self.fade_to_black(picture, duration),
             kind => self.push(picture, StackTransitionType::from(kind), duration),

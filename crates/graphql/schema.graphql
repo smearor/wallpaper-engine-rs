@@ -1,0 +1,1048 @@
+scalar ApplicationRef
+
+"""
+The result of a confirmed mutation: the domain event that fired
+(`None` for a no-op command that applied without emitting) plus
+the snapshot published for the same application.
+"""
+type Applied {
+	"""
+	The confirming domain event - `None` when the command
+	applied without emitting.
+	"""
+	event: WallpaperEvent
+	"""
+	The post-application snapshot.
+	"""
+	snapshot: SnapshotObject!
+}
+
+"""
+A `SceneContent` flattened for the wire: `playlist` for a single
+playlist, `rotation` for a named rotation cycle - exactly one is
+set.
+"""
+type ContentObject {
+	"""
+	A single playlist, played until the scene changes.
+	"""
+	playlist: PlaylistId
+	"""
+	A named playlist rotation.
+	"""
+	rotation: RotationName
+}
+
+scalar EffectName
+
+"""
+`Effect` payload of a [`crate::api::SourceObject`]: the effect
+name plus its free-form parameter table.
+"""
+type EffectSourceObject {
+	"""
+	Registered effect name (`water`, `space`, ...).
+	"""
+	name: EffectName!
+	"""
+	Effect parameters as a JSON object.
+	"""
+	params: JSON!
+}
+
+"""
+Kind of a [`DomainEvent`](wallpaper_engine_model::DomainEvent) on
+the wire.
+
+`Lagged` is not a domain event - it marks a broadcast gap a slow
+subscription skipped over, so consumers see the loss instead of a
+silent hole in the stream.
+"""
+enum EventKind {
+	"""
+	The active wallpaper item changed.
+	"""
+	WALLPAPER_CHANGED
+	"""
+	The active playlist changed (manually or via rotation).
+	"""
+	PLAYLIST_CHANGED
+	"""
+	The active scene changed.
+	"""
+	SCENE_CHANGED
+	"""
+	The playback state changed.
+	"""
+	PLAYBACK_CHANGED
+	"""
+	The content orientation changed.
+	"""
+	ORIENTATION_CHANGED
+	"""
+	Surface visibility changed.
+	"""
+	VISIBILITY_CHANGED
+	"""
+	The lifecycle changed (suspend/resume).
+	"""
+	LIFECYCLE_CHANGED
+	"""
+	The playback volume changed.
+	"""
+	VOLUME_CHANGED
+	"""
+	The image fit mode changed.
+	"""
+	FIT_MODE_CHANGED
+	"""
+	The item transition kind changed.
+	"""
+	TRANSITION_CHANGED
+	"""
+	Effect parameters changed.
+	"""
+	EFFECT_PARAMS_CHANGED
+	"""
+	An interaction was dispatched to the effects.
+	"""
+	INTERACTION_DISPATCHED
+	"""
+	A playlist was created or updated.
+	"""
+	PLAYLIST_DEFINED
+	"""
+	A playlist was removed.
+	"""
+	PLAYLIST_REMOVED
+	"""
+	A scene was created or updated.
+	"""
+	SCENE_DEFINED
+	"""
+	A scene was removed.
+	"""
+	SCENE_REMOVED
+	"""
+	The configuration was persisted to disk.
+	"""
+	CONFIG_SAVED
+	"""
+	The configuration was reloaded from disk.
+	"""
+	CONFIG_RELOADED
+	"""
+	The subscription lagged behind the broadcast channel;
+	`skipped` counts the dropped events.
+	"""
+	LAGGED
+}
+
+"""
+How image content fits the surface.
+"""
+enum FitMode {
+	"""
+	Scale to cover the surface, cropping overflow.
+	"""
+	FILL
+	"""
+	Scale to fit inside the surface (letterbox).
+	"""
+	FIT
+	"""
+	Stretch to the surface, ignoring aspect ratio.
+	"""
+	STRETCH
+	"""
+	Repeat the image at native size.
+	"""
+	TILE
+}
+
+scalar Fraction
+
+scalar ImagePath
+
+"""
+Variant tag of an [`InteractionEvent`], without payload.
+
+Used in `DomainEvent::InteractionDispatched` so subscribers can
+filter event kinds without cloning positions.
+"""
+enum InteractionKind {
+	"""
+	`InteractionEvent::TangiblePlaced`.
+	"""
+	TANGIBLE_PLACED
+	"""
+	`InteractionEvent::TangibleMoved`.
+	"""
+	TANGIBLE_MOVED
+	"""
+	`InteractionEvent::TangibleLifted`.
+	"""
+	TANGIBLE_LIFTED
+	"""
+	`InteractionEvent::SeatChanged`.
+	"""
+	SEAT_CHANGED
+	"""
+	`InteractionEvent::SpellCast`.
+	"""
+	SPELL_CAST
+	"""
+	`InteractionEvent::FieldChanged`.
+	"""
+	FIELD_CHANGED
+}
+
+scalar ItemDuration
+
+"""
+A `PlaylistItem` projected for the wire: `source` flattened to a
+[`SourceObject`], everything else carried over.
+"""
+type ItemObject {
+	"""
+	Stable item id.
+	"""
+	id: WallpaperId!
+	"""
+	The content to render (one field set).
+	"""
+	source: SourceObject!
+	"""
+	Per-item display duration in milliseconds; `None` falls back
+	to the playlist default.
+	"""
+	duration: ItemDuration
+	"""
+	Loop this item indefinitely.
+	"""
+	loopItem: Boolean!
+}
+
+"""
+A scalar that can represent any JSON value.
+"""
+scalar JSON
+
+"""
+Engine lifecycle: running or fully suspended.
+
+`Suspended` stops ticks, decoding and rendering and tears down
+the layer-shell surface while the daemon and its interfaces stay
+alive (resource saving under load, distraction-free work);
+`wallpaperd --headless` starts in this state. `Resume` rebuilds
+the surface and continues playback.
+"""
+enum LifecycleState {
+	"""
+	Engine ticks, renders and decodes.
+	"""
+	RUNNING
+	"""
+	Everything frozen; surface destroyed, daemon waits for
+	`WallpaperCommand::Resume`.
+	"""
+	SUSPENDED
+}
+
+scalar MenuRef
+
+type MutationRoot {
+	"""
+	Resume playback.
+	"""
+	play: Applied!
+	"""
+	Pause playback.
+	"""
+	pause: Applied!
+	"""
+	Stop playback.
+	"""
+	stop: Applied!
+	"""
+	Advance to the next item.
+	"""
+	next: Applied!
+	"""
+	Go back to the previous item.
+	"""
+	previous: Applied!
+	"""
+	Jump to a specific item by id.
+	"""
+	select(id: WallpaperId!): Applied!
+	"""
+	Switch the active scene.
+	"""
+	setScene(id: SceneId!): Applied!
+	"""
+	Switch the active playlist.
+	"""
+	setPlaylist(id: PlaylistId!): Applied!
+	"""
+	Start or stop a named playlist rotation.
+	"""
+	setRotation(name: RotationName!, enabled: Boolean!): Applied!
+	"""
+	Set the content orientation (`seat` or `degrees`, one of).
+	"""
+	setOrientation(orientation: OrientationInput!): Applied!
+	"""
+	Show or hide the surface.
+	"""
+	setVisible(visible: Boolean!): Applied!
+	"""
+	Suspend the engine: teardown of the render surfaces, frozen
+	clock.
+	"""
+	suspend: Applied!
+	"""
+	Resume the engine after a suspend.
+	"""
+	resume: Applied!
+	"""
+	Set the video volume (`0.0`..=`1.0`).
+	"""
+	setVolume(volume: Float!): Applied!
+	"""
+	Set the image fit mode.
+	"""
+	setFitMode(fit: FitMode!): Applied!
+	"""
+	Set the item transition kind.
+	"""
+	setTransition(kind: TransitionKind!): Applied!
+	"""
+	Replace the parameters of every `effect` item in `playlist`.
+	"""
+	setEffectParams(playlist: PlaylistId!, params: JSON!): Applied!
+	"""
+	Create or update a playlist (id derived from `name`).
+	"""
+	upsertPlaylist(playlist: PlaylistInput!): Applied!
+	"""
+	Remove a playlist by id.
+	"""
+	removePlaylist(id: PlaylistId!): Applied!
+	"""
+	Create or update a scene (id derived from `name`).
+	"""
+	upsertScene(scene: SceneInput!): Applied!
+	"""
+	Remove a scene by id.
+	"""
+	removeScene(id: SceneId!): Applied!
+	"""
+	Persist the current configuration to disk.
+	"""
+	saveConfig: Applied!
+	"""
+	Reload the configuration from disk.
+	"""
+	reload: Applied!
+}
+
+"""
+New content orientation: `seat` for seat-bound content,
+`degrees` for an absolute angle - exactly one must be set.
+"""
+input OrientationInput {
+	"""
+	Rotate so the content reads correctly for this seat.
+	"""
+	seat: SeatInput
+	"""
+	Absolute rotation angle in degrees.
+	"""
+	degrees: Float
+}
+
+"""
+A `SceneOrientation` flattened for the wire: `seat` for
+seat-bound content, `degrees` for an absolute angle - exactly one
+is set.
+"""
+type OrientationObject {
+	"""
+	Rotate so the content reads correctly for this seat.
+	"""
+	seat: Seat
+	"""
+	Absolute rotation angle in degrees.
+	"""
+	degrees: Float
+}
+
+"""
+Item traversal order of a playlist.
+"""
+enum PlayOrder {
+	"""
+	Items play in configuration order.
+	"""
+	SEQUENTIAL
+	"""
+	Items play in a seeded random order; the queue reshuffles
+	(without immediate repeats) when exhausted.
+	"""
+	SHUFFLE
+}
+
+"""
+Playback state of the active item.
+"""
+enum PlaybackState {
+	"""
+	The active item is playing/ticking.
+	"""
+	PLAYING
+	"""
+	Playback is paused; elapsed time is frozen.
+	"""
+	PAUSED
+	"""
+	Playback stopped; `Play` restarts at the first item.
+	"""
+	STOPPED
+	"""
+	The renderer is still loading the item (video open, image
+	decode) - reported back by the renderer, not engine-set.
+	"""
+	LOADING
+	"""
+	The item failed to load; the engine advances or stays
+	depending on the retry policy of the renderer.
+	"""
+	ERROR
+}
+
+scalar PlaylistId
+
+"""
+Full playlist payload for `upsertPlaylist` - the id is derived
+from `name`, mirroring the TOML `[[playlist]]` shape.
+"""
+input PlaylistInput {
+	"""
+	Display name; also becomes the playlist id.
+	"""
+	name: PlaylistName!
+	"""
+	Which item sources this playlist accepts.
+	"""
+	kind: PlaylistKind!
+	"""
+	Traversal order (config default when omitted).
+	"""
+	order: PlayOrder
+	"""
+	Behaviour at playlist end (config default when omitted).
+	"""
+	repeat: RepeatMode
+	"""
+	Fallback display duration in seconds for items without
+	their own.
+	"""
+	defaultDurationS: Int
+	"""
+	The playlist entries.
+	"""
+	items: [PlaylistItemInput!]!
+}
+
+"""
+A playlist item for `upsertPlaylist`: `source` flattened like
+the TOML config - exactly one of `image`, `video`, `effect`,
+`application`, `menu` must be set.
+"""
+input PlaylistItemInput {
+	"""
+	Stable item id; generates a fresh ULID when omitted.
+	"""
+	id: WallpaperId
+	"""
+	Image source path.
+	"""
+	image: ImagePath
+	"""
+	Video source path.
+	"""
+	video: VideoPath
+	"""
+	Effect name for procedural sources.
+	"""
+	effect: EffectName
+	"""
+	Effect parameters (only with `effect`).
+	"""
+	params: JSON
+	"""
+	Embedded application reference.
+	"""
+	application: ApplicationRef
+	"""
+	Menu reference.
+	"""
+	menu: MenuRef
+	"""
+	Per-item display duration in seconds; `None` falls back to
+	the playlist default.
+	"""
+	durationS: Int
+	"""
+	Loop this item indefinitely.
+	"""
+	loopItem: Boolean
+}
+
+"""
+Playlist type - determines the allowed item sources.
+
+Homogeneous playlists keep renderer switching cheap; `Mixed`
+accepts any [`crate::WallpaperSource`].
+"""
+enum PlaylistKind {
+	"""
+	Only `Video` items.
+	"""
+	VIDEO
+	"""
+	Only `Image` items.
+	"""
+	IMAGE
+	"""
+	Only `Effect` items.
+	"""
+	EFFECT
+	"""
+	Any source combination (required for `Application`/`Menu`).
+	"""
+	MIXED
+}
+
+scalar PlaylistName
+
+"""
+A `Playlist` projected for the wire.
+"""
+type PlaylistObject {
+	"""
+	Stable playlist id.
+	"""
+	id: PlaylistId!
+	"""
+	Display name.
+	"""
+	name: PlaylistName!
+	"""
+	Which item sources this playlist accepts.
+	"""
+	kind: PlaylistKind!
+	"""
+	Traversal order.
+	"""
+	order: PlayOrder!
+	"""
+	Behaviour at playlist end.
+	"""
+	repeat: RepeatMode!
+	"""
+	Fallback display duration for items without their own.
+	"""
+	defaultDuration: ItemDuration
+	"""
+	The playlist entries.
+	"""
+	items: [ItemObject!]!
+}
+
+type QueryRoot {
+	"""
+	The full current engine snapshot.
+	"""
+	current: SnapshotObject!
+	"""
+	All configured playlists.
+	"""
+	playlists: [PlaylistObject!]!
+	"""
+	One playlist by id, `null` when unknown.
+	"""
+	playlist(id: PlaylistId!): PlaylistObject
+	"""
+	All configured playlist rotations.
+	"""
+	rotations: [RotationObject!]!
+	"""
+	All configured scenes.
+	"""
+	scenes: [SceneObject!]!
+	"""
+	The current playback state.
+	"""
+	playback: PlaybackState!
+	"""
+	The current lifecycle state.
+	"""
+	lifecycle: LifecycleState!
+}
+
+"""
+Playlist behaviour when the last item ends.
+"""
+enum RepeatMode {
+	"""
+	Stop playback after the last item.
+	"""
+	OFF
+	"""
+	Replay the current item indefinitely.
+	"""
+	ONE
+	"""
+	Restart the playlist from the beginning.
+	"""
+	ALL
+}
+
+"""
+One step of a [`crate::api::RotationObject`]: a playlist plus
+its dwell time.
+"""
+type RotationEntryObject {
+	"""
+	The playlist to show for this step.
+	"""
+	playlist: PlaylistId!
+	"""
+	How long the playlist stays active.
+	"""
+	duration: RotationInterval!
+}
+
+scalar RotationInterval
+
+scalar RotationName
+
+"""
+A `PlaylistRotation` projected for the wire.
+"""
+type RotationObject {
+	"""
+	Stable rotation name.
+	"""
+	name: RotationName!
+	"""
+	The cycle steps, in order.
+	"""
+	entries: [RotationEntryObject!]!
+	"""
+	Transition played on every rotation switch.
+	"""
+	transition: TransitionKind!
+}
+
+"""
+What a scene plays: `playlist` for a single playlist,
+`rotation` for a named rotation cycle - exactly one must be set.
+"""
+input SceneContentInput {
+	"""
+	A single playlist, played until the scene changes.
+	"""
+	playlist: PlaylistId
+	"""
+	A named playlist rotation.
+	"""
+	rotation: RotationName
+}
+
+scalar SceneId
+
+"""
+Full scene payload for `upsertScene` - the id is derived from
+`name`, mirroring the TOML `[[scene]]` shape. `orientation`
+defaults to `0` degrees, `transition` to crossfade/800 ms.
+"""
+input SceneInput {
+	"""
+	Display name; also becomes the scene id.
+	"""
+	name: SceneName!
+	"""
+	What the scene plays (one field set).
+	"""
+	content: SceneContentInput!
+	"""
+	Content orientation (default `degrees = 0`).
+	"""
+	orientation: OrientationInput
+	"""
+	Item transition kind (default `crossfade`).
+	"""
+	transitionKind: TransitionKind
+	"""
+	Item transition duration in milliseconds (default `800`).
+	"""
+	transitionMs: Int
+}
+
+scalar SceneName
+
+"""
+A `Scene` projected for the wire. `layer` stays off the wire -
+`LayerConfig` has no GraphQL binding yet (commons-layer is pure
+serde today).
+"""
+type SceneObject {
+	"""
+	Stable scene id.
+	"""
+	id: SceneId!
+	"""
+	Display name.
+	"""
+	name: SceneName!
+	"""
+	What the scene plays (one field set).
+	"""
+	content: ContentObject!
+	"""
+	How the content is oriented on the tabletop.
+	"""
+	orientation: OrientationObject!
+	"""
+	Transition played between items.
+	"""
+	transition: Transition!
+}
+
+"""
+A seat on a tabletop surface: which [`TableAnchor`] it attaches to
+plus where along that anchor it sits.
+
+A seat is more than a side - users can sit anywhere along an edge
+(two on one long side, off-center), so the offset carries the
+position along the edge axis. `offset` `None` means "assigned to
+the side, a strategy may distribute the item along it";
+`Some(fraction)` pins the item to that edge position
+(`HALF` = centered). A corner seat (`anchor` =
+[`TableAnchor::Corner`]) pins to the corner point itself - `offset`
+is meaningless there - and faces diagonally into the surface (see
+[`TableCorner::diagonal`]). Which *user* sits there stays consumer
+domain.
+
+No `zvariant::Type` impl: `Option<Fraction>` has no D-Bus signature
+(the format knows no nullable) - wire consumers transport a seat as
+a `(TableAnchor, f64)` pair with `NaN` for an unpinned offset.
+"""
+type Seat {
+	"""
+	What the seat attaches to - a table edge or a table corner.
+	Reads the legacy `side` spelling, writes `anchor` (untagged
+	`TableAnchor`: `"bottom"` or `"bottom_left"`).
+	"""
+	anchor: TableAnchor!
+	"""
+	Position along the edge axis (`0.0` = edge start, `1.0` = edge
+	end, `0.5` = centered). `None` leaves distribution along the
+	side to the strategy - and is the only meaningful state for
+	corner seats, which pin to a point.
+	"""
+	offset: Fraction
+}
+
+"""
+A seat on a tabletop surface: which [`TableAnchor`] it attaches to
+plus where along that anchor it sits.
+
+A seat is more than a side - users can sit anywhere along an edge
+(two on one long side, off-center), so the offset carries the
+position along the edge axis. `offset` `None` means "assigned to
+the side, a strategy may distribute the item along it";
+`Some(fraction)` pins the item to that edge position
+(`HALF` = centered). A corner seat (`anchor` =
+[`TableAnchor::Corner`]) pins to the corner point itself - `offset`
+is meaningless there - and faces diagonally into the surface (see
+[`TableCorner::diagonal`]). Which *user* sits there stays consumer
+domain.
+
+No `zvariant::Type` impl: `Option<Fraction>` has no D-Bus signature
+(the format knows no nullable) - wire consumers transport a seat as
+a `(TableAnchor, f64)` pair with `NaN` for an unpinned offset.
+"""
+input SeatInput {
+	"""
+	What the seat attaches to - a table edge or a table corner.
+	Reads the legacy `side` spelling, writes `anchor` (untagged
+	`TableAnchor`: `"bottom"` or `"bottom_left"`).
+	"""
+	anchor: TableAnchor!
+	"""
+	Position along the edge axis (`0.0` = edge start, `1.0` = edge
+	end, `0.5` = centered). `None` leaves distribution along the
+	side to the strategy - and is the only meaningful state for
+	corner seats, which pin to a point.
+	"""
+	offset: Fraction
+}
+
+"""
+A `WallpaperSnapshot` projected for the wire: items, orientation
+and collections flattened to their `*Object` shapes; `layer`
+stays off the wire (`LayerConfig` has no GraphQL binding yet).
+"""
+type SnapshotObject {
+	"""
+	The active scene.
+	"""
+	activeScene: SceneId!
+	"""
+	The currently playing playlist.
+	"""
+	activePlaylist: PlaylistId
+	"""
+	The currently rendered item's id.
+	"""
+	currentWallpaper: WallpaperId
+	"""
+	The currently rendered playlist item.
+	"""
+	currentItem: ItemObject
+	"""
+	The item the next natural advance will land on.
+	"""
+	nextItem: ItemObject
+	"""
+	Playback state of the active item.
+	"""
+	playback: PlaybackState!
+	"""
+	Content orientation.
+	"""
+	orientation: OrientationObject!
+	"""
+	Item transition (kind plus duration).
+	"""
+	transition: Transition!
+	"""
+	Image fit mode.
+	"""
+	fitMode: FitMode!
+	"""
+	Video volume.
+	"""
+	volume: Volume!
+	"""
+	Surface visibility.
+	"""
+	visible: Boolean!
+	"""
+	Engine lifecycle.
+	"""
+	lifecycle: LifecycleState!
+	"""
+	All configured playlists.
+	"""
+	playlists: [PlaylistObject!]!
+	"""
+	All configured playlist rotations.
+	"""
+	rotations: [RotationObject!]!
+	"""
+	All configured scenes.
+	"""
+	scenes: [SceneObject!]!
+}
+
+"""
+A `WallpaperSource` flattened for the wire: exactly one of the
+payload fields is set - the same shape the TOML config and the
+mutation inputs use.
+"""
+type SourceObject {
+	"""
+	Image source path (`image` sources).
+	"""
+	image: ImagePath
+	"""
+	Video source path (`video` sources).
+	"""
+	video: VideoPath
+	"""
+	Procedural effect source (`effect` sources).
+	"""
+	effect: EffectSourceObject
+	"""
+	Embedded application reference (Phase-9 renderer).
+	"""
+	application: ApplicationRef
+	"""
+	Menu reference (Phase-9 renderer).
+	"""
+	menu: MenuRef
+}
+
+type SubscriptionRoot {
+	"""
+	The engine's domain events.
+	
+	`kinds` filters to the listed event kinds (all events when
+	omitted). A slow subscription emits a `LAGGED` marker event
+	(`skipped` counts the dropped events) instead of silently
+	losing them.
+	"""
+	wallpaperEvents(kinds: [EventKind!]): WallpaperEvent!
+	"""
+	The engine snapshot: yields the current snapshot first, then
+	every published update (all command applications, ticks and
+	item advances flip the watch channel).
+	"""
+	stateChanged: SnapshotObject!
+}
+
+scalar TableAnchor
+
+"""
+A transition: kind plus duration.
+
+TOML shape: `transition = { kind = "crossfade", duration_ms = 800 }`.
+"""
+type Transition {
+	"""
+	The transition kind.
+	"""
+	kind: TransitionKind!
+	"""
+	How long the transition plays (whole milliseconds on the wire).
+	"""
+	duration: TransitionDuration!
+}
+
+scalar TransitionDuration
+
+"""
+Transition kind between wallpaper items.
+"""
+enum TransitionKind {
+	"""
+	Hard cut.
+	"""
+	NONE
+	"""
+	Fade through black.
+	"""
+	FADE
+	"""
+	Blend old and new item.
+	"""
+	CROSSFADE
+	"""
+	Slide the new item in.
+	"""
+	SLIDE
+	"""
+	Zoom between items.
+	"""
+	ZOOM
+	"""
+	Rotate between items (RotationWidget path).
+	"""
+	ROTATE
+}
+
+scalar VideoPath
+
+scalar Volume
+
+"""
+A `DomainEvent` flattened for the wire: `kind` names the
+variant, the payload fields carry it (exactly the fields named in
+the variant are set).
+
+`kind == Lagged` is synthetic - a slow subscription skipped
+`skipped` events on the broadcast channel.
+"""
+type WallpaperEvent {
+	"""
+	Which domain event this is.
+	"""
+	kind: EventKind!
+	"""
+	The now-active/removed item (`WallpaperChanged`).
+	"""
+	wallpaper: WallpaperId
+	"""
+	The affected playlist (`PlaylistChanged`, `PlaylistDefined`,
+	`PlaylistRemoved`, `EffectParamsChanged`).
+	"""
+	playlist: PlaylistId
+	"""
+	Whether a rotation caused the playlist switch
+	(`PlaylistChanged`).
+	"""
+	viaRotation: Boolean
+	"""
+	The affected scene (`SceneChanged`, `SceneDefined`,
+	`SceneRemoved`).
+	"""
+	scene: SceneId
+	"""
+	The new playback state (`PlaybackChanged`).
+	"""
+	state: PlaybackState
+	"""
+	The new content orientation (`OrientationChanged`).
+	"""
+	orientation: OrientationObject
+	"""
+	The new visibility (`VisibilityChanged`).
+	"""
+	visible: Boolean
+	"""
+	The new lifecycle state (`LifecycleChanged`).
+	"""
+	lifecycle: LifecycleState
+	"""
+	The new volume (`VolumeChanged`).
+	"""
+	volume: Volume
+	"""
+	The new fit mode (`FitModeChanged`).
+	"""
+	fit: FitMode
+	"""
+	The new transition kind (`TransitionChanged`).
+	"""
+	transition: TransitionKind
+	"""
+	The dispatched interaction (`InteractionDispatched`).
+	"""
+	interaction: InteractionKind
+	"""
+	Events skipped on a `Lagged` gap.
+	"""
+	skipped: Int
+}
+
+scalar WallpaperId
+
+"""
+Directs the executor to include this field or fragment only when the `if` argument is true.
+"""
+directive @include(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
+"""
+Directs the executor to skip this field or fragment when the `if` argument is true.
+"""
+directive @skip(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
+schema {
+	query: QueryRoot
+	mutation: MutationRoot
+	subscription: SubscriptionRoot
+}
+

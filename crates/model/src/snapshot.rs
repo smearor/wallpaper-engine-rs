@@ -1,8 +1,11 @@
 use crate::FitMode;
 use crate::LifecycleState;
 use crate::PlaybackState;
+use crate::Playlist;
 use crate::PlaylistId;
 use crate::PlaylistItem;
+use crate::PlaylistRotation;
+use crate::Scene;
 use crate::SceneId;
 use crate::SceneOrientation;
 use crate::Transition;
@@ -51,4 +54,11 @@ pub struct WallpaperSnapshot {
     /// Effective layer-shell configuration: global `[layer]` merged
     /// with the active scene's overrides.
     pub layer: LayerConfig,
+    /// All configured playlists (interface listing + CRUD
+    /// validation; `PlaylistDefined`/`PlaylistRemoved` flip it).
+    pub playlists: Vec<Playlist>,
+    /// All configured playlist rotations.
+    pub rotations: Vec<PlaylistRotation>,
+    /// All configured scenes.
+    pub scenes: Vec<Scene>,
 }

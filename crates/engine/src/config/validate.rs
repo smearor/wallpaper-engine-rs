@@ -13,6 +13,7 @@ use crate::config::SceneFile;
 use smearor_commons_geometry::Degrees;
 use smearor_commons_geometry::Rotation;
 use smearor_commons_layout::Seat;
+use smearor_commons_layout::TableAnchor;
 use smearor_commons_layout::TableSide;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -318,7 +319,7 @@ impl SceneFile {
         };
         let orientation = match &scene.orientation {
             SceneOrientation::Seat(seat) => OrientationFile {
-                seat: Some(cardinal_name(seat.side).to_owned()),
+                seat: Some(anchor_name(seat.anchor)),
                 degrees: None,
             },
             SceneOrientation::Degrees(rotation) => OrientationFile {
@@ -340,11 +341,11 @@ impl OrientationFile {
     fn to_domain(&self, scene: &str) -> Result<SceneOrientation, EngineError> {
         match (&self.seat, self.degrees) {
             (Some(seat), None) => {
-                let side = parse_table_side(seat).ok_or_else(|| EngineError::UnknownSeatName {
+                let anchor = parse_table_anchor(seat).ok_or_else(|| EngineError::UnknownSeatName {
                     scene: scene.to_owned(),
                     seat: seat.clone(),
                 })?;
-                Ok(SceneOrientation::Seat(Seat::new(side)))
+                Ok(SceneOrientation::Seat(Seat { anchor, offset: None }))
             }
             (None, Some(degrees)) => Ok(SceneOrientation::Degrees(Rotation::from_degrees(degrees.as_f64()))),
             (None, None) => Ok(SceneOrientation::default()),
@@ -353,27 +354,32 @@ impl OrientationFile {
     }
 }
 
-/// Maps seat names to table sides: table-side names and the cardinal
-/// aliases used in configuration files (`south` faces the bottom
-/// edge, `north` the top edge, `east` the right, `west` the left).
-fn parse_table_side(name: &str) -> Option<TableSide> {
-    match name.to_lowercase().as_str() {
+/// Maps seat names to table anchors: table-side names and the
+/// cardinal aliases used in configuration files (`south` faces the
+/// bottom edge, `north` the top edge, `east` the right, `west` the
+/// left) plus every `TableAnchor` spelling (corner seats like
+/// `bottom_left` come through `TableAnchor::from_str`).
+fn parse_table_anchor(name: &str) -> Option<TableAnchor> {
+    let side = match name.to_lowercase().as_str() {
         "bottom" | "south" => Some(TableSide::Bottom),
         "left" | "west" => Some(TableSide::Left),
         "top" | "north" => Some(TableSide::Top),
         "right" | "east" => Some(TableSide::Right),
         _ => None,
-    }
+    };
+    side.map(TableAnchor::Side).or_else(|| name.parse::<TableAnchor>().ok())
 }
 
-/// The preferred config spelling of a [`TableSide`] - cardinal names
-/// read more naturally on a physical table.
-fn cardinal_name(side: TableSide) -> &'static str {
-    match side {
-        TableSide::Bottom => "south",
-        TableSide::Left => "west",
-        TableSide::Top => "north",
-        TableSide::Right => "east",
+/// The preferred config spelling of a [`TableAnchor`] - cardinal
+/// names read more naturally on a physical table; corner seats keep
+/// their `TableCorner` spelling.
+fn anchor_name(anchor: TableAnchor) -> String {
+    match anchor {
+        TableAnchor::Side(TableSide::Bottom) => "south".to_owned(),
+        TableAnchor::Side(TableSide::Left) => "west".to_owned(),
+        TableAnchor::Side(TableSide::Top) => "north".to_owned(),
+        TableAnchor::Side(TableSide::Right) => "east".to_owned(),
+        anchor @ TableAnchor::Corner(_) => anchor.to_string(),
     }
 }
 

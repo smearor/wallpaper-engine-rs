@@ -8,6 +8,7 @@ use std::time::Duration;
 ///
 /// TOML shape: `transition = { kind = "crossfade", duration_ms = 800 }`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "async-graphql", derive(async_graphql::SimpleObject))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct Transition {
     /// The transition kind.
@@ -19,7 +20,7 @@ pub struct Transition {
 
 impl Transition {
     /// The transition duration.
-    pub fn duration(&self) -> Duration {
+    pub fn as_duration(&self) -> Duration {
         self.duration.as_duration()
     }
 
@@ -51,6 +52,6 @@ mod tests {
     fn default_duration_is_800ms() {
         let transition = Transition::default();
         assert_eq!(transition.kind, TransitionKind::Crossfade);
-        assert_eq!(transition.duration(), Duration::from_millis(800));
+        assert_eq!(transition.as_duration(), Duration::from_millis(800));
     }
 }

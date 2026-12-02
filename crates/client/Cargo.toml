@@ -1,0 +1,29 @@
+[package]
+name = "wallpaper-engine-client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Typed remote client for the wallpaper-engine daemon's GraphQL API."
+
+[dependencies]
+futures-util.workspace = true
+graphql-ws-client.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+smearor-commons-geometry.workspace = true
+smearor-commons-layout.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+wallpaper-engine-model.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+wallpaper-engine-engine.workspace = true
+wallpaper-engine-graphql.workspace = true
+wallpaper-engine-runtime.workspace = true

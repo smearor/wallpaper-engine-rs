@@ -5,7 +5,7 @@ use smearor_commons_layout::Seat;
 
 /// Content orientation of a scene.
 ///
-/// `Seat` binds the wallpaper rotation to a seat/table edge (the
+/// `Seat` binds the wallpaper rotation to a seat/table anchor (the
 /// content reads correctly for that viewer); `Degrees` pins an
 /// absolute angle. The wire shape is `{ "seat": ... }` /
 /// `{ "degrees": ... }`; the TOML config layer additionally accepts
@@ -28,12 +28,12 @@ impl Default for SceneOrientation {
 }
 
 /// Resolves the orientation to a `Rotation`: `Seat` maps through
-/// `TableSide::to_quarter_turn` (the offset within an edge does not
-/// change the viewing angle), `Degrees` passes through.
+/// `TableAnchor::rotation` (edge seats turn by quarter, corner seats
+/// by the diagonal eighth turn), `Degrees` passes through.
 impl From<SceneOrientation> for Rotation {
     fn from(orientation: SceneOrientation) -> Self {
         match orientation {
-            SceneOrientation::Seat(seat) => Self::QuarterTurn(seat.side.to_quarter_turn()),
+            SceneOrientation::Seat(seat) => seat.anchor.rotation(),
             SceneOrientation::Degrees(rotation) => rotation,
         }
     }
@@ -44,6 +44,7 @@ mod tests {
     use super::*;
     use smearor_commons_geometry::QuarterTurn;
     use smearor_commons_geometry::RotationRad;
+    use smearor_commons_layout::TableCorner;
     use smearor_commons_layout::TableSide;
 
     #[test]
@@ -55,6 +56,14 @@ mod tests {
         assert_eq!(
             Rotation::from(SceneOrientation::Seat(Seat::center(TableSide::Top))),
             Rotation::QuarterTurn(QuarterTurn::Deg180)
+        );
+    }
+
+    #[test]
+    fn corner_seat_maps_to_eighth_turn() {
+        assert_eq!(
+            Rotation::from(SceneOrientation::Seat(Seat::at_corner(TableCorner::BottomLeft))),
+            Rotation::EighthTurn(TableCorner::BottomLeft.diagonal())
         );
     }
 

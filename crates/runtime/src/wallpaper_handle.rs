@@ -1,5 +1,6 @@
 use crate::Confirmed;
 use crate::DispatchError;
+use crate::command_envelope::CommandEnvelope;
 use std::time::Duration;
 use tokio::sync::broadcast;
 use tokio::sync::mpsc;
@@ -29,8 +30,9 @@ pub struct WallpaperHandle {
     /// `watch_snapshot()`).
     snapshot: watch::Receiver<WallpaperSnapshot>,
     /// Sending half of the command channel - every mutation reaches
-    /// the engine task through it.
-    commands: mpsc::Sender<WallpaperCommand>,
+    /// the engine task through it (wrapped in an acknowledgement
+    /// envelope so `send_confirmed` correlates confirmations).
+    commands: mpsc::Sender<CommandEnvelope>,
     /// Renderer end-signal channel (video EOS, animation end).
     item_end: mpsc::Sender<()>,
 }
@@ -41,7 +43,7 @@ impl WallpaperHandle {
     pub(super) fn new(
         events: broadcast::Sender<DomainEvent>,
         snapshot: watch::Receiver<WallpaperSnapshot>,
-        commands: mpsc::Sender<WallpaperCommand>,
+        commands: mpsc::Sender<CommandEnvelope>,
         item_end: mpsc::Sender<()>,
     ) -> Self {
         Self {
@@ -72,16 +74,27 @@ impl WallpaperHandle {
 
     /// Sends a command to the engine task (async).
     ///
-    /// The error carries the rejected command back, boxed to keep
-    /// `Result` small (`WallpaperCommand` is a large enum).
+    /// Fire-and-forget: the acknowledgement is dropped. The error
+    /// carries the rejected command back, boxed to keep `Result`
+    /// small (`WallpaperCommand` is a large enum).
     pub async fn send_command(&self, command: WallpaperCommand) -> Result<(), Box<SendError<WallpaperCommand>>> {
-        self.commands.send(command).await.map_err(Box::new)
+        let (envelope, _ack) = CommandEnvelope::new(command);
+        self.commands
+            .send(envelope)
+            .await
+            .map_err(|SendError(envelope)| Box::new(SendError(envelope.command)))
     }
 
     /// Non-blocking variant of [`Self::send_command`] - the GUI's
     /// synchronous callbacks use this.
     pub fn try_send_command(&self, command: WallpaperCommand) -> Result<(), Box<TrySendError<WallpaperCommand>>> {
-        self.commands.try_send(command).map_err(Box::new)
+        let (envelope, _ack) = CommandEnvelope::new(command);
+        self.commands.try_send(envelope).map_err(|error| {
+            Box::new(match error {
+                TrySendError::Full(envelope) => TrySendError::Full(envelope.command),
+                TrySendError::Closed(envelope) => TrySendError::Closed(envelope.command),
+            })
+        })
     }
 
     /// Renderer end-signal: the current item finished intrinsically
@@ -96,41 +109,61 @@ impl WallpaperHandle {
         let _ = self.item_end.try_send(());
     }
 
-    /// Sends `command` and waits for the first broadcast
-    /// [`DomainEvent`] accepted by `matches`, then for the snapshot
-    /// flip that follows it - honest confirmation semantics for
+    /// Sends `command` and waits for the runtime's acknowledgement:
+    /// the command was applied (or rejected), its events broadcast
+    /// and its snapshot published - honest confirmation semantics for
     /// interface mutations instead of fire-and-forget.
     ///
-    /// The subscription and watch clone are taken *before* the send,
-    /// so the confirming event and the resulting snapshot update can
-    /// not be missed. `Lag` on the broadcast is skipped silently here;
-    /// the matcher only cares about the confirming event.
+    /// The subscription is taken *before* the send, so nothing can be
+    /// missed; the first [`DomainEvent`] accepted by `matches` on the
+    /// way to the ack is captured. Commands that apply without
+    /// emitting (a no-op `SetRotation`, an unchanged
+    /// `SetOrientation`) still ack and return `event: None`. A
+    /// rejected command surfaces as
+    /// [`DispatchError::Rejected`]; `Lag` on the broadcast is
+    /// skipped - the matcher only cares about the confirming event.
+    ///
+    /// Unlike a snapshot-flip wait, the ack is correlated to *this*
+    /// command - a concurrent tick publish can not confirm early.
     pub async fn send_confirmed(&self, command: WallpaperCommand, matches: impl Fn(&DomainEvent) -> bool) -> Result<Confirmed, DispatchError> {
         let mut events = self.subscribe();
-        let mut snapshots = self.watch_snapshot();
-        self.send_command(command).await.map_err(|_| DispatchError::ChannelClosed)?;
-        let event = match timeout(CONFIRM_TIMEOUT, async {
-            loop {
-                match events.recv().await {
-                    Ok(event) if matches(&event) => return Some(event),
-                    Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => continue,
-                    Err(broadcast::error::RecvError::Closed) => return None,
+        let (envelope, ack) = CommandEnvelope::new(command);
+        self.commands.send(envelope).await.map_err(|_| DispatchError::ChannelClosed)?;
+        timeout(CONFIRM_TIMEOUT, async {
+            let mut ack = std::pin::pin!(ack);
+            let mut event = None;
+            let applied = loop {
+                tokio::select! {
+                    received = events.recv() => match received {
+                        Ok(candidate) if matches(&candidate) => event = Some(candidate),
+                        Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                        Err(broadcast::error::RecvError::Closed) => return Err(DispatchError::EventClosed),
+                    },
+                    result = &mut ack => break result,
                 }
+            };
+            // The runtime broadcasts the events *before* it acks -
+            // they may already be queued when the ack resolves, so
+            // drain the receiver once more before deciding `event`
+            // is `None`.
+            while let Ok(candidate) = events.try_recv() {
+                if event.is_none() && matches(&candidate) {
+                    event = Some(candidate);
+                }
+            }
+            match applied {
+                // The runtime acks after publishing, so the latest
+                // snapshot is this command's post-application state.
+                Ok(Ok(())) => Ok(Confirmed {
+                    event,
+                    snapshot: self.snapshot(),
+                }),
+                Ok(Err(error)) => Err(DispatchError::Rejected(error)),
+                // Ack dropped unanswered - the runtime task ended.
+                Err(_) => Err(DispatchError::ChannelClosed),
             }
         })
         .await
-        {
-            Err(_) => return Err(DispatchError::Timeout(CONFIRM_TIMEOUT)),
-            Ok(None) => return Err(DispatchError::EventClosed),
-            Ok(Some(event)) => event,
-        };
-        // The runtime publishes the snapshot right after the events of
-        // the same command; waiting for the flip guarantees
-        // post-mutation state on reads.
-        let _ = timeout(CONFIRM_TIMEOUT, snapshots.changed()).await;
-        Ok(Confirmed {
-            event,
-            snapshot: snapshots.borrow_and_update().clone(),
-        })
+        .map_err(|_| DispatchError::Timeout(CONFIRM_TIMEOUT))?
     }
 }

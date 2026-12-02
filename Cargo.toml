@@ -17,6 +17,10 @@ wallpaper-engine-model = { path = "crates/model" }
 wallpaper-engine-engine = { path = "crates/engine" }
 wallpaper-engine-runtime = { path = "crates/runtime" }
 wallpaper-engine-gtk = { path = "crates/gtk" }
+wallpaper-engine-graphql = { path = "crates/graphql" }
+wallpaper-engine-dbus = { path = "crates/dbus" }
+wallpaper-engine-mcp = { path = "crates/mcp" }
+wallpaper-engine-client = { path = "crates/client" }
 # smearor-commons (shared primitives)
 smearor-commons-animation = { git = "https://github.com/smearor/smearor-commons.git" }
 smearor-commons-buffer = { git = "https://github.com/smearor/smearor-commons.git" }
@@ -40,6 +44,7 @@ unic-langid = { version = "0.9", features = ["macros"] }
 tokio = { version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 futures-core = "0.3"
+futures-util = "0.3"
 # interfaces (Phase 4)
 async-graphql = "7"
 async-graphql-axum = "7"
@@ -48,9 +53,14 @@ zbus = { version = "5", default-features = false, features = ["tokio"] }
 zvariant = "5"
 rmcp = { version = "3.5", features = ["server", "macros", "schemars", "transport-io", "transport-streamable-http-server"] }
 schemars = "1"
+# typed remote client (Phase 4.4) - the same transport base as
+# tangible-objects-client: reqwest + tokio-tungstenite + graphql-ws-client
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio-tungstenite = "0.30.0"
+graphql-ws-client = { version = "0.13", default-features = false }
 # ui (Phase 2+)
 gtk4 = { version = "0.11", features = ["v4_20"] }
-gtk4-layer-shell = "0.8"
+gtk4-layer-shell = "0.9"
 cairo-rs = "0.22"
 glib = "0.22"
 gio = "0.22"

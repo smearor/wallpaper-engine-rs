@@ -24,6 +24,7 @@
 //!             events (broadcast)     snapshot (watch)
 //! ```
 
+mod command_envelope;
 mod confirmed;
 mod dispatch_error;
 mod wallpaper_handle;

@@ -33,6 +33,15 @@ fn main() -> miette::Result<()> {
     info!(path = %config_path.display(), "loading wallpaper configuration");
     let engine = Engine::load(&config_path, args.seed, Instant::now()).map_err(|e| miette!("failed to load {}: {e}", config_path.display()))?;
     let (runtime, handle) = WallpaperRuntime::with_engine(engine);
+    if let Some(address) = args.graphql_listen {
+        wallpaper_engine_graphql::spawn(address, handle.clone());
+    }
+    if args.dbus {
+        wallpaper_engine_dbus::spawn(handle.clone());
+    }
+    if let Some(address) = args.mcp_listen {
+        wallpaper_engine_mcp::spawn_http(handle.clone(), address);
+    }
     if args.headless {
         info!("headless mode - running engine without a rendering surface");
         let runtime_tokio = build_tokio_runtime()?;
