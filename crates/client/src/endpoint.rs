@@ -11,8 +11,9 @@ use std::fmt::Formatter;
 pub struct Endpoint(String);
 
 impl Endpoint {
-    /// Fallback endpoint when no explicit value is given.
-    pub const DEFAULT: &'static str = "http://127.0.0.1:8080/graphql";
+    /// Fallback endpoint when no explicit value is given - matches
+    /// the daemon's `--graphql-listen` default (`0.0.0.0:7180`).
+    pub const DEFAULT: &'static str = "http://127.0.0.1:7180/graphql";
 
     /// Wraps an endpoint URL - no validation beyond non-emptiness; the
     /// transport surfaces connectivity errors at call time.

@@ -378,6 +378,51 @@ type OrientationObject {
 	degrees: Float
 }
 
+scalar PhotoBookFolder
+
+"""
+`photoBook` payload of a [`crate::schema::input::PlaylistItemInput`]:
+the optional photo-book overrides - every field falls back to the
+photo-book daemon's own configuration.
+"""
+input PhotoBookInput {
+	"""
+	Photo-book profile to activate.
+	"""
+	profile: PhotoBookProfile
+	"""
+	Photo pool override.
+	"""
+	imageFolder: PhotoBookFolder
+	"""
+	Layer-shell layer for the photo-book surface.
+	"""
+	layer: SmearorLayer
+}
+
+scalar PhotoBookProfile
+
+"""
+`PhotoBook` payload of a [`crate::api::SourceObject`]: the
+optional overrides the supervisor applies on the photo-book
+daemon (profile, photo pool, surface layer).
+"""
+type PhotoBookSourceObject {
+	"""
+	Photo-book profile to activate (`None` keeps the daemon's).
+	"""
+	profile: PhotoBookProfile
+	"""
+	Photo pool override (`None` keeps the profile's folder).
+	"""
+	imageFolder: PhotoBookFolder
+	"""
+	Layer-shell layer for the photo-book surface (`None` leaves
+	the daemon's own display setting alone).
+	"""
+	layer: SmearorLayer
+}
+
 """
 Item traversal order of a playlist.
 """
@@ -458,7 +503,7 @@ input PlaylistInput {
 """
 A playlist item for `upsertPlaylist`: `source` flattened like
 the TOML config - exactly one of `image`, `video`, `effect`,
-`application`, `menu` must be set.
+`application`, `photoBook`, `menu` must be set.
 """
 input PlaylistItemInput {
 	"""
@@ -482,9 +527,19 @@ input PlaylistItemInput {
 	"""
 	params: JSON
 	"""
-	Embedded application reference.
+	External application reference (spawned through the
+	process-manager daemon).
 	"""
 	application: ApplicationRef
+	"""
+	Extra spawn arguments (only with `application`).
+	"""
+	applicationArgs: [String!]
+	"""
+	Photo-book source - the daemon is driven via
+	`photo-book-client`.
+	"""
+	photoBook: PhotoBookInput
 	"""
 	Menu reference.
 	"""
@@ -737,7 +792,7 @@ is meaningless there - and faces diagonally into the surface (see
 [`TableCorner::diagonal`]). Which *user* sits there stays consumer
 domain.
 
-No `zvariant::Type` impl: `Option<Fraction>` has no D-Bus signature
+No `zbus::Type` impl: `Option<Fraction>` has no D-Bus signature
 (the format knows no nullable) - wire consumers transport a seat as
 a `(TableAnchor, f64)` pair with `NaN` for an unpinned offset.
 """
@@ -772,7 +827,7 @@ is meaningless there - and faces diagonally into the surface (see
 [`TableCorner::diagonal`]). Which *user* sits there stays consumer
 domain.
 
-No `zvariant::Type` impl: `Option<Fraction>` has no D-Bus signature
+No `zbus::Type` impl: `Option<Fraction>` has no D-Bus signature
 (the format knows no nullable) - wire consumers transport a seat as
 a `(TableAnchor, f64)` pair with `NaN` for an unpinned offset.
 """
@@ -790,6 +845,34 @@ input SeatInput {
 	corner seats, which pin to a point.
 	"""
 	offset: Fraction
+}
+
+"""
+The four layer-shell layers - the stacked order of surfaces from
+desktop background to overlay.
+
+The vocabulary shared by Smearor consumers: CLI arguments parse it
+via [`FromStr`], configuration files deserialize it via `serde`
+and [`From<&str>`] provides the lenient config-bridge conversion
+that falls back to [`Top`](Self::Top) on unknown values.
+"""
+enum SmearorLayer {
+	"""
+	The bottom-most layer, beneath regular windows.
+	"""
+	background
+	"""
+	Above the background, beneath regular windows.
+	"""
+	bottom
+	"""
+	Above regular windows - the default.
+	"""
+	top
+	"""
+	The top-most layer, above everything else.
+	"""
+	overlay
 }
 
 """
@@ -879,9 +962,18 @@ type SourceObject {
 	"""
 	effect: EffectSourceObject
 	"""
-	Embedded application reference (Phase-9 renderer).
+	Application reference (`application` sources - spawned
+	through the process-manager daemon).
 	"""
 	application: ApplicationRef
+	"""
+	Extra spawn arguments (`application` sources).
+	"""
+	applicationArgs: [String!]
+	"""
+	Photo-book overrides (`photoBook` sources).
+	"""
+	photoBook: PhotoBookSourceObject
 	"""
 	Menu reference (Phase-9 renderer).
 	"""

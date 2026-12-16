@@ -69,11 +69,16 @@ pub use scene::SceneContent;
 pub use scene::SceneId;
 pub use scene::SceneName;
 pub use scene::SceneOrientation;
+/// The layer-shell vocabulary re-exported for consumers - sources
+/// like `PhotoBook` carry an optional `SmearorLayer` pick.
+pub use smearor_commons_layer::SmearorLayer;
 pub use snapshot::WallpaperSnapshot;
 pub use wallpaper::ApplicationRef;
 pub use wallpaper::ImagePath;
 pub use wallpaper::ItemDuration;
 pub use wallpaper::MenuRef;
+pub use wallpaper::PhotoBookFolder;
+pub use wallpaper::PhotoBookProfile;
 pub use wallpaper::PlaylistItem;
 pub use wallpaper::VideoPath;
 pub use wallpaper::WallpaperId;

@@ -6,6 +6,7 @@ use gtk4::ContentFit;
 use gtk4::Picture;
 use gtk4::Stack;
 use gtk4::StackTransitionType;
+use gtk4::Widget;
 use gtk4::gdk;
 use gtk4::prelude::*;
 use std::cell::Cell;
@@ -19,12 +20,14 @@ use wallpaper_engine_model::TransitionKind;
 /// The item compositing layer: a `gtk4::Stack` whose native
 /// transition types play the wallpaper transitions on the GPU.
 ///
-/// `show` stages the new item as a `Picture` and lets the stack's
-/// transition mechanism blend old and new; `None` is a hard cut
-/// (duration 0). `Fade` plays in two phases through a black page -
-/// out for half the duration, in for the other half. `Slide` and
-/// `Rotate` map onto the stack's directional transitions; `Zoom`
-/// falls back to crossfade (the stack has no zoom transition).
+/// `show` stages the new item's content widget (a `Picture` for
+/// image/video sources, a `GLArea` for effects) and lets the
+/// stack's transition mechanism blend old and new; `None` is a
+/// hard cut (duration 0). `Fade` plays in two phases through a
+/// black page - out for half the duration, in for the other half.
+/// `Slide` and `Rotate` map onto the stack's directional
+/// transitions; `Zoom` falls back to crossfade (the stack has no
+/// zoom transition).
 pub struct TransitionLayer {
     /// The compositing stack - the rotation host's content widget.
     stack: Stack,
@@ -61,29 +64,34 @@ impl TransitionLayer {
 
     /// Shows `paintable` with `fit`, transitioning per `transition`.
     pub fn show(&self, paintable: &Paintable, fit: FitMode, transition: &Transition) {
+        self.show_widget(&picture_for(paintable, fit).upcast(), transition);
+    }
+
+    /// Shows an arbitrary content `widget` (the `GLArea` of an
+    /// effect renderer), transitioning per `transition`.
+    pub fn show_widget(&self, widget: &Widget, transition: &Transition) {
         let mut generation = self.generation.get();
         generation.increment();
         self.generation.set(generation);
         self.pending.take();
-        let picture = picture_for(paintable, fit);
         let duration = transition.as_duration();
         match transition.kind {
-            TransitionKind::Fade if !duration.is_zero() => self.fade_to_black(picture, duration),
-            kind => self.push(picture, StackTransitionType::from(kind), duration),
+            TransitionKind::Fade if !duration.is_zero() => self.fade_to_black(widget.clone(), duration),
+            kind => self.push(widget, StackTransitionType::from(kind), duration),
         }
     }
 
-    /// Stages `picture` with `transition_type` for `duration`.
-    fn push(&self, picture: Picture, transition_type: StackTransitionType, duration: Duration) {
+    /// Stages `widget` with `transition_type` for `duration`.
+    fn push(&self, widget: &Widget, transition_type: StackTransitionType, duration: Duration) {
         self.stack.set_transition_type(transition_type);
         self.stack.set_transition_duration(to_millis(duration));
-        self.stack.add_child(&picture);
-        self.stack.set_visible_child(&picture);
+        self.stack.add_child(widget);
+        self.stack.set_visible_child(widget);
     }
 
     /// Fade phase 1: crossfade the current page to a black page for
     /// half the duration; `on_transition_done` plays phase 2.
-    fn fade_to_black(&self, picture: Picture, duration: Duration) {
+    fn fade_to_black(&self, widget: Widget, duration: Duration) {
         let black = Picture::new();
         black.set_halign(Align::Fill);
         black.set_valign(Align::Fill);
@@ -92,11 +100,11 @@ impl TransitionLayer {
         black.add_css_class("wallpaper-black");
         let fade_out = duration / 2;
         *self.pending.borrow_mut() = Some(Rc::new(PendingItem {
-            picture,
+            widget,
             duration: duration - fade_out,
             generation: self.generation.get(),
         }));
-        self.push(black, StackTransitionType::Crossfade, fade_out);
+        self.push(&black.upcast(), StackTransitionType::Crossfade, fade_out);
     }
 
     /// Transition finished: continue a pending `Fade` phase 2 or
@@ -105,7 +113,7 @@ impl TransitionLayer {
         if let Some(pending) = self.pending.borrow_mut().take()
             && pending.generation == self.generation.get()
         {
-            self.push(pending.picture.clone(), StackTransitionType::Crossfade, pending.duration);
+            self.push(&pending.widget.clone(), StackTransitionType::Crossfade, pending.duration);
             return;
         }
         let mut child = stack.first_child();

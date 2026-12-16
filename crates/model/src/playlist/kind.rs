@@ -22,6 +22,17 @@ pub enum PlaylistKind {
     Mixed,
 }
 
+impl smearor_commons_i18n::HasL10nKey for PlaylistKind {
+    fn l10n_key(&self) -> &str {
+        match self {
+            Self::Video => "kind-video",
+            Self::Image => "kind-image",
+            Self::Effect => "kind-effect",
+            Self::Mixed => "kind-mixed",
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

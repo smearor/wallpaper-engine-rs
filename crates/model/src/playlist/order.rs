@@ -15,3 +15,12 @@ pub enum PlayOrder {
     /// (without immediate repeats) when exhausted.
     Shuffle,
 }
+
+impl smearor_commons_i18n::HasL10nKey for PlayOrder {
+    fn l10n_key(&self) -> &str {
+        match self {
+            Self::Sequential => "order-sequential",
+            Self::Shuffle => "order-shuffle",
+        }
+    }
+}

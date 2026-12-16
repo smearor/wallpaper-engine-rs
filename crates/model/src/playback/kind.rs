@@ -37,3 +37,16 @@ impl From<TransitionKind> for gtk4::StackTransitionType {
         }
     }
 }
+
+impl smearor_commons_i18n::HasL10nKey for TransitionKind {
+    fn l10n_key(&self) -> &str {
+        match self {
+            Self::None => "transition-none",
+            Self::Fade => "transition-fade",
+            Self::Crossfade => "transition-crossfade",
+            Self::Slide => "transition-slide",
+            Self::Zoom => "transition-zoom",
+            Self::Rotate => "transition-rotate",
+        }
+    }
+}

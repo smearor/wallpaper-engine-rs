@@ -32,3 +32,14 @@ impl From<FitMode> for gtk4::ContentFit {
         }
     }
 }
+
+impl smearor_commons_i18n::HasL10nKey for FitMode {
+    fn l10n_key(&self) -> &str {
+        match self {
+            Self::Fill => "fit-fill",
+            Self::Fit => "fit-fit",
+            Self::Stretch => "fit-stretch",
+            Self::Tile => "fit-tile",
+        }
+    }
+}

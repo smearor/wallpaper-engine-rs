@@ -1,3 +1,4 @@
+use crate::config::file::photo_book::PhotoBookFile;
 use serde::Deserialize;
 use serde::Serialize;
 use std::path::PathBuf;
@@ -20,9 +21,18 @@ pub struct ItemFile {
     /// Effect parameters (only together with `effect`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub params: Option<toml::Table>,
-    /// Application source reference (Phase 9).
+    /// Application source reference - spawned through the
+    /// process-manager daemon.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub application: Option<String>,
+    /// Extra spawn arguments (only together with `application`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application_args: Option<Vec<String>>,
+    /// Photo-book source - the photo-book daemon is driven via
+    /// `photo-book-client` (and spawned through the process manager
+    /// when no instance answers).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo_book: Option<PhotoBookFile>,
     /// Menu source reference (Phase 9).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub menu: Option<String>,

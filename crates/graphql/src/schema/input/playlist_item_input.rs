@@ -1,3 +1,4 @@
+use crate::schema::input::PhotoBookInput;
 use async_graphql::Error;
 use async_graphql::Result;
 use serde_json::Value;
@@ -15,7 +16,7 @@ use wallpaper_engine_model::WallpaperSource;
 
 /// A playlist item for `upsertPlaylist`: `source` flattened like
 /// the TOML config - exactly one of `image`, `video`, `effect`,
-/// `application`, `menu` must be set.
+/// `application`, `photoBook`, `menu` must be set.
 #[derive(Debug, Clone, async_graphql::InputObject)]
 pub struct PlaylistItemInput {
     /// Stable item id; generates a fresh ULID when omitted.
@@ -28,8 +29,14 @@ pub struct PlaylistItemInput {
     pub effect: Option<EffectName>,
     /// Effect parameters (only with `effect`).
     pub params: Option<Value>,
-    /// Embedded application reference.
+    /// External application reference (spawned through the
+    /// process-manager daemon).
     pub application: Option<ApplicationRef>,
+    /// Extra spawn arguments (only with `application`).
+    pub application_args: Option<Vec<String>>,
+    /// Photo-book source - the daemon is driven via
+    /// `photo-book-client`.
+    pub photo_book: Option<PhotoBookInput>,
     /// Menu reference.
     pub menu: Option<MenuRef>,
     /// Per-item display duration in seconds; `None` falls back to
@@ -48,13 +55,17 @@ impl TryFrom<PlaylistItemInput> for PlaylistItem {
             input.video.is_some(),
             input.effect.is_some(),
             input.application.is_some(),
+            input.photo_book.is_some(),
             input.menu.is_some(),
         ]
         .into_iter()
         .filter(|set| *set)
         .count();
         if sources != 1 {
-            return Err(Error::new("item needs exactly one of image, video, effect, application, menu"));
+            return Err(Error::new("item needs exactly one of image, video, effect, application, photoBook, menu"));
+        }
+        if input.application_args.is_some() && input.application.is_none() {
+            return Err(Error::new("applicationArgs requires application"));
         }
         let source = if let Some(path) = input.image {
             WallpaperSource::Image { path }
@@ -66,7 +77,16 @@ impl TryFrom<PlaylistItemInput> for PlaylistItem {
                 params: input.params.map(EffectParams::new).unwrap_or_default(),
             }
         } else if let Some(app) = input.application {
-            WallpaperSource::Application { app }
+            WallpaperSource::Application {
+                app,
+                args: input.application_args.unwrap_or_default(),
+            }
+        } else if let Some(photo_book) = input.photo_book {
+            WallpaperSource::PhotoBook {
+                profile: photo_book.profile,
+                image_folder: photo_book.image_folder,
+                layer: photo_book.layer,
+            }
         } else if let Some(menu) = input.menu {
             WallpaperSource::Menu { menu }
         } else {

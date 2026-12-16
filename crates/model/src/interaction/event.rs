@@ -59,3 +59,17 @@ pub enum InteractionEvent {
         occupied: bool,
     },
 }
+
+impl InteractionEvent {
+    /// The surface position this event happened at, if the variant
+    /// carries one (`TangiblePlaced`/`Moved`/`Lifted`,
+    /// `SpellCast`). Seat/field events are region-scoped and
+    /// return `None`.
+    pub fn position(&self) -> Option<Vec2<Millimeters>> {
+        match self {
+            Self::TangiblePlaced { position, .. } | Self::TangibleMoved { position, .. } | Self::TangibleLifted { position, .. } => Some(*position),
+            Self::SpellCast { center, .. } => Some(*center),
+            Self::SeatChanged { .. } | Self::FieldChanged { .. } => None,
+        }
+    }
+}

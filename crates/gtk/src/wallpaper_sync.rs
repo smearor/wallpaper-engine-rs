@@ -1,7 +1,10 @@
 use crate::applied_state::AppliedState;
 use crate::content_renderer::ContentRenderer;
+use crate::effect_renderer::EffectRenderer;
 use crate::gui_options::GuiOptions;
+use crate::i18n::l10n;
 use crate::image_renderer::ImageRenderer;
+use crate::labels::Labels;
 use crate::layer_surface;
 use crate::rotation_host::RotationHost;
 use crate::surface_state::SurfaceState;
@@ -12,6 +15,7 @@ use gtk4::Application;
 use gtk4::ApplicationWindow;
 use gtk4::gio::ApplicationHoldGuard;
 use gtk4::prelude::*;
+use smearor_commons_i18n::fl;
 use smearor_commons_layer::LayerConfig;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -19,6 +23,7 @@ use tracing::debug;
 use tracing::info;
 use tracing::warn;
 use wallpaper_engine_model::LifecycleState;
+use wallpaper_engine_model::PlaybackState;
 use wallpaper_engine_model::WallpaperSnapshot;
 use wallpaper_engine_model::WallpaperSource;
 use wallpaper_engine_runtime::WallpaperHandle;
@@ -43,6 +48,8 @@ pub struct WallpaperSync {
     images: Rc<ImageRenderer>,
     /// Video stream renderer (EOS end-signal needs the handle).
     videos: Rc<VideoRenderer>,
+    /// Procedural effect renderer (GLArea pages in the stack).
+    effects: Rc<EffectRenderer>,
     /// The live surface, `None` while suspended.
     surface: RefCell<Option<SurfaceState>>,
     /// Keeps the main loop alive while no window exists.
@@ -61,6 +68,7 @@ impl WallpaperSync {
             options,
             images: Rc::new(ImageRenderer::new()),
             videos: Rc::new(VideoRenderer::new(handle)),
+            effects: Rc::new(EffectRenderer::new()),
             surface: RefCell::new(None),
             hold_guard: RefCell::new(None),
             applied: RefCell::new(AppliedState::default()),
@@ -103,12 +111,40 @@ impl WallpaperSync {
     }
 
     /// Applies a current-item change through the transition layer.
+    /// Effect items stage a `GLArea`; the rest go through the
+    /// paintable renderers. Also pushes live `SetEffectParams`
+    /// diffs into the active effect.
     fn apply_item(&self, surface: &SurfaceState, snapshot: &WallpaperSnapshot) {
-        if self.applied.borrow().wallpaper == snapshot.current_wallpaper {
+        let item_changed = self.applied.borrow().wallpaper != snapshot.current_wallpaper;
+        if item_changed {
+            self.applied.borrow_mut().wallpaper = snapshot.current_wallpaper.clone();
+        }
+        let Some(item) = &snapshot.current_item else { return };
+        if let WallpaperSource::Effect { params, .. } = &item.source {
+            if item_changed {
+                self.applied.borrow_mut().effect_params = Some(params.clone());
+                match self.effects.widget_for(item) {
+                    Some(widget) => surface.content.show_widget(&widget, &snapshot.transition),
+                    None => warn!(item = ?item.id, "no effect widget produced - item skipped"),
+                }
+            } else if self.applied.borrow().effect_params.as_ref() != Some(params) {
+                self.effects.set_params(params);
+                self.applied.borrow_mut().effect_params = Some(params.clone());
+            }
             return;
         }
-        self.applied.borrow_mut().wallpaper = snapshot.current_wallpaper.clone();
-        let Some(item) = &snapshot.current_item else { return };
+        if !item_changed {
+            return;
+        }
+        self.applied.borrow_mut().effect_params = None;
+        // Externally rendered sources own their surface: clear the
+        // content and unmap the window until an internal item comes
+        // back (`apply_snapshot` re-maps it via `snapshot.visible`).
+        if item.source.is_external() {
+            surface.content.show_widget(&gtk4::Picture::new().upcast(), &snapshot.transition);
+            surface.window.set_visible(false);
+            return;
+        }
         match self.paintable_for(item) {
             Some(paintable) => surface.content.show(&paintable, snapshot.fit_mode, &snapshot.transition),
             None => warn!(item = ?item.id, "no renderer produced a paintable - item skipped"),
@@ -116,7 +152,8 @@ impl WallpaperSync {
     }
 
     /// Dispatches `item` to the renderer for its source variant.
-    /// `Effect`, `Application` and `Menu` land in later phases.
+    /// External sources (`Application`, `PhotoBook`, `Menu`) are
+    /// handled in `apply_item` before this is reached.
     fn paintable_for(&self, item: &wallpaper_engine_model::PlaylistItem) -> Option<gtk4::gdk::Paintable> {
         match &item.source {
             WallpaperSource::Image { .. } => self.images.paintable_for(item),
@@ -145,6 +182,7 @@ impl WallpaperSync {
         }
         if applied.playback != Some(snapshot.playback) {
             self.videos.set_playback(snapshot.playback);
+            self.effects.set_paused(snapshot.playback != PlaybackState::Playing);
             applied.playback = Some(snapshot.playback);
         }
     }
@@ -155,6 +193,7 @@ impl WallpaperSync {
             info!("lifecycle suspend - tearing down wallpaper surface");
             surface.window.destroy();
         }
+        self.effects.clear();
         self.applied.take();
         let mut guard = self.hold_guard.borrow_mut();
         if guard.is_none() {
@@ -170,7 +209,7 @@ impl WallpaperSync {
         }
         info!("building wallpaper surface");
         let window = ApplicationWindow::new(&self.app);
-        window.set_title(Some("wallpaper-engine"));
+        window.set_title(Some(&fl!(l10n(), Labels::WindowTitle)));
         layer_surface::init(
             &window,
             &GuiOptions {
@@ -198,6 +237,7 @@ impl WallpaperSync {
             layer: Some(self.effective_layer(snapshot)),
             volume: None,
             playback: None,
+            effect_params: None,
         };
         self.surface.replace(Some(SurfaceState { window, rotation, content }));
         self.hold_guard.take();

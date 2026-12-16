@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Wallpaper Engine Configuration
+Name[de]=Wallpaper-Engine-Konfiguration
+Comment=Configure the wallpaper engine daemon
+Comment[de]=Konfiguriert den Wallpaper-Engine-Daemon
+Exec=wallpaper-engine-config
+Icon=preferences-desktop-wallpaper
+Categories=Settings;DesktopSettings;
+Terminal=false

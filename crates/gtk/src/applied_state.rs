@@ -1,4 +1,5 @@
 use smearor_commons_layer::LayerConfig;
+use wallpaper_engine_model::EffectParams;
 use wallpaper_engine_model::PlaybackState;
 use wallpaper_engine_model::SceneOrientation;
 use wallpaper_engine_model::Volume;
@@ -21,4 +22,7 @@ pub struct AppliedState {
     pub volume: Option<Volume>,
     /// The playback state applied to the current video stream.
     pub playback: Option<PlaybackState>,
+    /// The params applied to the current effect (`SetEffectParams`
+    /// diffs are pushed through `EffectRenderer::set_params`).
+    pub effect_params: Option<EffectParams>,
 }

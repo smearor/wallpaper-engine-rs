@@ -3,10 +3,13 @@ use crate::EffectName;
 use crate::EffectParams;
 use crate::ImagePath;
 use crate::MenuRef;
+use crate::PhotoBookFolder;
+use crate::PhotoBookProfile;
 use crate::PlaylistKind;
 use crate::VideoPath;
 use serde::Deserialize;
 use serde::Serialize;
+use smearor_commons_layer::SmearorLayer;
 
 /// A playable background content.
 ///
@@ -33,10 +36,34 @@ pub enum WallpaperSource {
         /// Effect parameters (free-form table merged over defaults).
         params: EffectParams,
     },
-    /// Embedded application widget (Phase-9 renderer).
+    /// External application surface, spawned and supervised through
+    /// the process-manager daemon (label `wallpaper-engine:<app>`).
+    /// `app` resolves as a `.desktop` entry first and falls back to a
+    /// PATH-resolved command.
     Application {
         /// Registered application name.
         app: ApplicationRef,
+        /// Extra command-line arguments for the spawn.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        args: Vec<String>,
+    },
+    /// The photo-book daemon as wallpaper: its engine keeps running
+    /// headless while the supervisor suspends/resumes the renderer
+    /// via `photo-book-client`. The daemon is spawned through the
+    /// process manager when no instance answers the endpoint.
+    #[serde(rename = "photo_book")]
+    PhotoBook {
+        /// Photo-book profile to activate; `None` keeps the daemon's
+        /// current one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        profile: Option<PhotoBookProfile>,
+        /// Photo pool override; `None` keeps the profile's folder.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        image_folder: Option<PhotoBookFolder>,
+        /// Layer-shell layer for the photo-book surface; `None`
+        /// leaves the daemon's own display setting alone.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        layer: Option<SmearorLayer>,
     },
     /// Background menu (Phase-9 renderer, own concept paper).
     Menu {
@@ -49,8 +76,8 @@ impl WallpaperSource {
     /// Whether this source may live in a playlist of `kind`.
     ///
     /// `Video`/`Image`/`Effect` playlists are homogeneous;
-    /// `Mixed` accepts everything, and `Application`/`Menu` sources
-    /// only ever fit `Mixed`.
+    /// `Mixed` accepts everything, and `Application`/`PhotoBook`/
+    /// `Menu` sources only ever fit `Mixed`.
     pub fn fits_playlist(&self, kind: PlaylistKind) -> bool {
         if kind == PlaylistKind::Mixed {
             return true;
@@ -59,6 +86,26 @@ impl WallpaperSource {
             (self, kind),
             (Self::Video { .. }, PlaylistKind::Video) | (Self::Image { .. }, PlaylistKind::Image) | (Self::Effect { .. }, PlaylistKind::Effect)
         )
+    }
+
+    /// Whether the source renders outside the daemon's own surface -
+    /// `Application` and `PhotoBook` items are supervised external
+    /// processes, `Menu` follows the same shape.
+    pub fn is_external(&self) -> bool {
+        matches!(self, Self::Application { .. } | Self::PhotoBook { .. } | Self::Menu { .. })
+    }
+}
+
+impl smearor_commons_i18n::HasL10nKey for WallpaperSource {
+    fn l10n_key(&self) -> &str {
+        match self {
+            Self::Video { .. } => "source-video",
+            Self::Image { .. } => "source-image",
+            Self::Effect { .. } => "source-effect",
+            Self::Application { .. } => "source-application",
+            Self::PhotoBook { .. } => "source-photo-book",
+            Self::Menu { .. } => "source-menu",
+        }
     }
 }
 
@@ -77,6 +124,7 @@ mod tests {
         assert!(video.fits_playlist(PlaylistKind::Video));
         let app = WallpaperSource::Application {
             app: ApplicationRef::new("clock"),
+            args: Vec::new(),
         };
         assert!(!app.fits_playlist(PlaylistKind::Image));
         assert!(app.fits_playlist(PlaylistKind::Mixed));

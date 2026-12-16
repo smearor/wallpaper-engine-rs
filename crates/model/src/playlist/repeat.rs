@@ -16,3 +16,13 @@ pub enum RepeatMode {
     #[default]
     All,
 }
+
+impl smearor_commons_i18n::HasL10nKey for RepeatMode {
+    fn l10n_key(&self) -> &str {
+        match self {
+            Self::Off => "repeat-off",
+            Self::One => "repeat-one",
+            Self::All => "repeat-all",
+        }
+    }
+}

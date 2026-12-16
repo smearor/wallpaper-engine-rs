@@ -11,9 +11,13 @@
 
 mod applied_state;
 mod content_renderer;
+mod effect_renderer;
+mod effect_session;
 mod generation_counter;
 mod gui_options;
+mod i18n;
 mod image_renderer;
+mod labels;
 mod layer_surface;
 mod paths;
 mod pending_item;
@@ -24,15 +28,19 @@ mod video_renderer;
 mod wallpaper_sync;
 
 pub use content_renderer::ContentRenderer;
+pub use effect_renderer::EffectRenderer;
 pub use gui_options::GuiOptions;
 pub use image_renderer::ImageRenderer;
 
 use crate::wallpaper_sync::WallpaperSync;
 use gtk4::Application;
+use gtk4::CssProvider;
+use gtk4::gdk::Display;
 use gtk4::glib;
 use gtk4::prelude::*;
 use std::rc::Rc;
 use tracing::debug;
+use tracing::warn;
 use wallpaper_engine_model::WallpaperCommand;
 use wallpaper_engine_runtime::WallpaperHandle;
 
@@ -77,13 +85,14 @@ fn activate(app: &Application, handle: WallpaperHandle, options: GuiOptions) {
     });
 }
 
-/// Loads the inline stylesheet for the transition backdrop.
+/// Loads the inline stylesheet for the transition backdrop. No
+/// display means no surface - the stylesheet is then moot anyway.
 fn install_stylesheet() {
-    let provider = gtk4::CssProvider::new();
+    let Some(display) = Display::default() else {
+        warn!("no default display - stylesheet skipped");
+        return;
+    };
+    let provider = CssProvider::new();
     provider.load_from_string(STYLESHEET);
-    gtk4::style_context_add_provider_for_display(
-        &gtk4::gdk::Display::default().expect("display available after gtk init"),
-        &provider,
-        gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
-    );
+    gtk4::style_context_add_provider_for_display(&display, &provider, gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION);
 }

@@ -1,5 +1,6 @@
 use serde::Deserialize;
 use serde::Serialize;
+use smearor_commons_i18n::HasL10nKey;
 
 /// Engine lifecycle: running or fully suspended.
 ///
@@ -20,4 +21,13 @@ pub enum LifecycleState {
     /// Everything frozen; surface destroyed, daemon waits for
     /// `WallpaperCommand::Resume`.
     Suspended,
+}
+
+impl HasL10nKey for LifecycleState {
+    fn l10n_key(&self) -> &str {
+        match self {
+            Self::Running => "lifecycle-running",
+            Self::Suspended => "lifecycle-suspended",
+        }
+    }
 }

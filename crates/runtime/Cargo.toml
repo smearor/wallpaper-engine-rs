@@ -10,7 +10,7 @@ homepage.workspace = true
 description = "Daemon-side runtime: single command path between the wallpaper engine and its consumers"
 
 [dependencies]
-thiserror.workspace = true
+smearor-commons-daemon = { workspace = true, features = ["tokio"] }
 tokio.workspace = true
 tracing.workspace = true
 wallpaper-engine-engine.workspace = true

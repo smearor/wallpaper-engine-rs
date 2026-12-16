@@ -23,6 +23,8 @@ use wallpaper_engine_model::EffectParams;
 use wallpaper_engine_model::ImagePath;
 use wallpaper_engine_model::ItemDuration;
 use wallpaper_engine_model::MenuRef;
+use wallpaper_engine_model::PhotoBookFolder;
+use wallpaper_engine_model::PhotoBookProfile;
 use wallpaper_engine_model::Playlist;
 use wallpaper_engine_model::PlaylistId;
 use wallpaper_engine_model::PlaylistItem;
@@ -178,9 +180,13 @@ impl ItemFile {
             self.video.is_some(),
             self.effect.is_some(),
             self.application.is_some(),
+            self.photo_book.is_some(),
             self.menu.is_some(),
         ];
-        if sources.iter().filter(|present| **present).count() != 1 || (self.params.is_some() && self.effect.is_none()) {
+        if sources.iter().filter(|present| **present).count() != 1
+            || (self.params.is_some() && self.effect.is_none())
+            || (self.application_args.is_some() && self.application.is_none())
+        {
             return Err(EngineError::InvalidItemSource {
                 playlist: playlist.to_owned(),
                 index,
@@ -206,7 +212,16 @@ impl ItemFile {
                 params,
             }
         } else if let Some(app) = &self.application {
-            WallpaperSource::Application { app: ApplicationRef::new(app) }
+            WallpaperSource::Application {
+                app: ApplicationRef::new(app),
+                args: self.application_args.clone().unwrap_or_default(),
+            }
+        } else if let Some(photo_book) = &self.photo_book {
+            WallpaperSource::PhotoBook {
+                profile: photo_book.profile.as_deref().map(PhotoBookProfile::new),
+                image_folder: photo_book.image_folder.clone().map(PhotoBookFolder::new),
+                layer: photo_book.layer,
+            }
         } else if let Some(menu) = &self.menu {
             WallpaperSource::Menu { menu: MenuRef::new(menu) }
         } else {
@@ -228,29 +243,42 @@ impl ItemFile {
     }
 
     fn from_domain(item: &PlaylistItem) -> Self {
-        let (image, video, effect, params, application, menu) = match &item.source {
-            WallpaperSource::Image { path } => (Some(path.as_path().to_path_buf()), None, None, None, None, None),
-            WallpaperSource::Video { path } => (None, Some(path.as_path().to_path_buf()), None, None, None, None),
-            WallpaperSource::Effect { name, params } => {
-                let params = serde_json::from_value::<toml::Table>(params.as_value().clone())
-                    .ok()
-                    .filter(|table| !table.is_empty());
-                (None, None, Some(name.to_string()), params, None, None)
-            }
-            WallpaperSource::Application { app } => (None, None, None, None, Some(app.to_string()), None),
-            WallpaperSource::Menu { menu } => (None, None, None, None, None, Some(menu.to_string())),
-        };
-        Self {
+        let mut file = Self {
             id: Some(item.id.to_string()),
-            image,
-            video,
-            effect,
-            params,
-            application,
-            menu,
+            image: None,
+            video: None,
+            effect: None,
+            params: None,
+            application: None,
+            application_args: None,
+            photo_book: None,
+            menu: None,
             duration_s: item.duration.map(|duration| duration.as_secs()),
             loop_item: item.loop_item,
+        };
+        match &item.source {
+            WallpaperSource::Image { path } => file.image = Some(path.as_path().to_path_buf()),
+            WallpaperSource::Video { path } => file.video = Some(path.as_path().to_path_buf()),
+            WallpaperSource::Effect { name, params } => {
+                file.effect = Some(name.to_string());
+                file.params = serde_json::from_value::<toml::Table>(params.as_value().clone())
+                    .ok()
+                    .filter(|table| !table.is_empty());
+            }
+            WallpaperSource::Application { app, args } => {
+                file.application = Some(app.to_string());
+                file.application_args = (!args.is_empty()).then(|| args.clone());
+            }
+            WallpaperSource::PhotoBook { profile, image_folder, layer } => {
+                file.photo_book = Some(crate::config::PhotoBookFile {
+                    profile: profile.as_ref().map(ToString::to_string),
+                    image_folder: image_folder.as_ref().map(|folder| folder.as_path().to_path_buf()),
+                    layer: *layer,
+                });
+            }
+            WallpaperSource::Menu { menu } => file.menu = Some(menu.to_string()),
         }
+        file
     }
 }
 

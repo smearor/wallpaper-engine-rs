@@ -1,7 +1,9 @@
+use crate::cli::Commands;
 use clap::Parser;
 use smearor_commons_geometry::Pixels;
 use smearor_commons_layer::LayerConfig;
 use smearor_commons_layer::SmearorLayer;
+use smearor_commons_xdg::AppDirs;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -56,6 +58,15 @@ pub struct Args {
     /// binary. Bare `--mcp-listen` binds the default `0.0.0.0:7190`.
     #[arg(long, num_args = 0..=1, default_missing_value = "0.0.0.0:7190")]
     pub mcp_listen: Option<SocketAddr>,
+    /// The photo-book daemon's GraphQL endpoint `PhotoBook` items
+    /// are driven against (`http://ADDR/graphql`). A supervisor-
+    /// spawned instance binds its `host:port`. Defaults to
+    /// `http://127.0.0.1:7380/graphql`.
+    #[arg(long, value_name = "URL")]
+    pub photo_book_endpoint: Option<String>,
+    /// Service management commands; the daemon starts when absent.
+    #[command(subcommand)]
+    pub command: Option<Commands>,
 }
 
 impl Args {
@@ -77,14 +88,9 @@ impl Args {
 }
 
 /// `$XDG_CONFIG_HOME/wallpaper-engine/config.toml`, falling back to
-/// `$HOME/.config/...`.
+/// `$HOME/.config/...` (`config.toml` relative when no base resolves).
 fn default_config_path() -> PathBuf {
-    let base = std::env::var("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| std::env::var("HOME").ok().map(|home| PathBuf::from(home).join(".config")));
-    match base {
-        Some(base) => base.join("wallpaper-engine").join("config.toml"),
-        None => PathBuf::from("config.toml"),
-    }
+    AppDirs::new("wallpaper-engine")
+        .config_file("config.toml")
+        .unwrap_or_else(|| PathBuf::from("config.toml"))
 }

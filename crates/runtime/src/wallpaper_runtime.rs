@@ -1,8 +1,8 @@
+use crate::WallpaperEnvelope;
 use crate::WallpaperHandle;
-use crate::command_envelope::CommandEnvelope;
-use tokio::sync::broadcast;
+use smearor_commons_daemon::RuntimeHub;
+use smearor_commons_daemon::sd_notify;
 use tokio::sync::mpsc;
-use tokio::sync::watch;
 use tokio::time::Instant;
 use tracing::warn;
 use wallpaper_engine_engine::Engine;
@@ -23,7 +23,9 @@ pub const COMMAND_CHANNEL_CAPACITY: usize = 64;
 const ITEM_END_CHANNEL_CAPACITY: usize = 8;
 
 /// Daemon-side runtime: owns the [`Engine`], applies commands and
-/// publishes events/snapshots.
+/// publishes events/snapshots through the shared
+/// [`RuntimeHub`]/[`RuntimeHandle`](smearor_commons_daemon::RuntimeHandle)
+/// trio.
 ///
 /// Created once per daemon; the cloneable [`WallpaperHandle`] is
 /// handed to the GUI and interface servers. `run`/`spawn` consume the
@@ -36,40 +38,34 @@ const ITEM_END_CHANNEL_CAPACITY: usize = 8;
 pub struct WallpaperRuntime {
     /// The authoritative headless state machine.
     engine: Engine,
-    /// Receiving half of the command channel - drained by the loop.
-    commands: mpsc::Receiver<CommandEnvelope>,
+    /// The engine-side half of the hub channels - events, snapshots
+    /// and the command queue.
+    hub: RuntimeHub<DomainEvent, WallpaperSnapshot, WallpaperEnvelope>,
     /// Receiving half of the renderer end-signal channel.
     item_end: mpsc::Receiver<()>,
-    /// Broadcast channel for `DomainEvent`s.
-    events: broadcast::Sender<DomainEvent>,
-    /// Watch channel carrying the latest snapshot.
-    snapshot: watch::Sender<WallpaperSnapshot>,
 }
 
 impl WallpaperRuntime {
     /// Creates the runtime/handle pair for `engine`.
     pub fn with_engine(engine: Engine) -> (Self, WallpaperHandle) {
-        let (commands_tx, commands) = mpsc::channel(COMMAND_CHANNEL_CAPACITY);
         let (item_end_tx, item_end) = mpsc::channel(ITEM_END_CHANNEL_CAPACITY);
-        let (events, _) = broadcast::channel(EVENT_CHANNEL_CAPACITY);
-        let (snapshot_tx, snapshot) = watch::channel(engine.snapshot());
-        let runtime = Self {
-            engine,
-            commands,
-            item_end,
-            events: events.clone(),
-            snapshot: snapshot_tx,
-        };
-        (runtime, WallpaperHandle::new(events, snapshot, commands_tx, item_end_tx))
+        let (hub, handle) = RuntimeHub::with_capacities(EVENT_CHANNEL_CAPACITY, COMMAND_CHANNEL_CAPACITY, engine.snapshot());
+        let runtime = Self { engine, hub, item_end };
+        (runtime, WallpaperHandle::new(handle, item_end_tx))
     }
 
     /// Runs the engine task until the command channel closes (all
     /// handles dropped).
+    ///
+    /// The [`sd_notify::Watchdog`] arm feeds `WATCHDOG=1` when systemd
+    /// configured `WatchdogSec`; disarmed it pends forever and costs
+    /// nothing.
     pub async fn run(mut self) {
+        let mut watchdog = sd_notify::Watchdog::new();
         let mut due = self.next_due();
         loop {
             tokio::select! {
-                envelope = self.commands.recv() => {
+                envelope = self.hub.commands.recv() => {
                     match envelope {
                         Some(envelope) => {
                             let now = Instant::now().into_std();
@@ -102,6 +98,7 @@ impl WallpaperRuntime {
                     let events = self.engine.tick(Instant::now().into_std());
                     self.publish(events);
                 }
+                _ = watchdog.feed_when_due() => {}
             }
             due = self.next_due();
         }
@@ -116,11 +113,10 @@ impl WallpaperRuntime {
     /// snapshot; empty event lists still refresh the snapshot (some
     /// commands mutate without emitting, e.g. a no-op `SetRotation`).
     fn publish(&self, events: Vec<DomainEvent>) {
-        for event in &events {
-            // Receivers may lag or be absent - not an error.
-            let _ = self.events.send(event.clone());
+        for event in events {
+            self.hub.publish_event(event);
         }
-        let _ = self.snapshot.send(self.engine.snapshot());
+        self.hub.publish_snapshot(self.engine.snapshot());
     }
 
     /// The next deadline as a tokio `Instant`, or `None` while the

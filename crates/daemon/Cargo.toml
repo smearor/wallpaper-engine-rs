@@ -16,11 +16,13 @@ path = "src/main.rs"
 [dependencies]
 clap.workspace = true
 miette.workspace = true
+smearor-commons-daemon = { workspace = true, features = ["tokio", "tracing-subscriber"] }
 smearor-commons-geometry.workspace = true
 smearor-commons-layer.workspace = true
+smearor-commons-xdg.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-tracing-subscriber.workspace = true
+wallpaper-engine-apps.workspace = true
 wallpaper-engine-dbus.workspace = true
 wallpaper-engine-engine.workspace = true
 wallpaper-engine-graphql.workspace = true
@@ -28,3 +30,24 @@ wallpaper-engine-gtk.workspace = true
 wallpaper-engine-mcp.workspace = true
 wallpaper-engine-model.workspace = true
 wallpaper-engine-runtime.workspace = true
+
+[package.metadata.deb]
+name = "wallpaperd"
+section = "utils"
+priority = "optional"
+depends = "$auto"
+extended-description = """\
+ Runs the wallpaper engine and its interfaces (GraphQL, D-Bus, MCP)
+ and supervises external wallpapers (applications, photo-book)
+ through the process-manager daemon. Ships the user unit enabled
+ for all users via graphical-session.target."""
+maintainer-scripts = "packaging/debian"
+assets = [
+    ["target/release/wallpaperd", "usr/bin/wallpaperd", "755"],
+    ["packaging/wallpaperd.service", "usr/lib/systemd/user/wallpaperd.service", "644"],
+    ["packaging/50-wallpaperd.preset", "usr/lib/systemd/user-preset/50-wallpaperd.preset", "644"],
+    ["README.md", "usr/share/doc/wallpaperd/README.md", "644"],
+]
+
+[dev-dependencies]
+toml.workspace = true

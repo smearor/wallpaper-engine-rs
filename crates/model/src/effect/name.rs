@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 /// Name of a registered procedural effect.
 ///
-/// Registry key in `wallpaper-engine-effects` (`water`, `blobs`,
+/// Registry key in `smearor-commons-fx` (`water`, `blobs`,
 /// `matrix`, `space`, `earth-zoom`, ...).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]

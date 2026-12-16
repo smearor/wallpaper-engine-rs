@@ -1,7 +1,8 @@
 //! `ItemInput` - the `PlaylistItemInput` variables shape: the source
 //! flattened like the TOML config - exactly one of `image`, `video`,
-//! `effect`, `application`, `menu` must be set.
+//! `effect`, `application`, `photoBook`, `menu` must be set.
 
+use crate::input::PhotoBookInput;
 use serde::Serialize;
 use wallpaper_engine_model::ApplicationRef;
 use wallpaper_engine_model::EffectName;
@@ -31,9 +32,16 @@ pub(crate) struct ItemInput {
     /// Effect parameters (only with `effect`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub params: Option<serde_json::Value>,
-    /// Embedded application reference.
+    /// External application reference (spawned through the
+    /// process-manager daemon).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub application: Option<ApplicationRef>,
+    /// Extra spawn arguments (only with `application`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub application_args: Option<Vec<String>>,
+    /// Photo-book source.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo_book: Option<PhotoBookInput>,
     /// Menu reference.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub menu: Option<MenuRef>,
@@ -57,6 +65,8 @@ impl From<&PlaylistItem> for ItemInput {
             effect: None,
             params: None,
             application: None,
+            application_args: None,
+            photo_book: None,
             menu: None,
             duration_s: item.duration.map(|duration| duration.as_duration().as_secs()),
             loop_item: item.loop_item.then_some(true),
@@ -68,7 +78,13 @@ impl From<&PlaylistItem> for ItemInput {
                 input.effect = Some(name.clone());
                 input.params = Some(params.as_value().clone());
             }
-            WallpaperSource::Application { app } => input.application = Some(app.clone()),
+            WallpaperSource::Application { app, args } => {
+                input.application = Some(app.clone());
+                input.application_args = (!args.is_empty()).then(|| args.clone());
+            }
+            WallpaperSource::PhotoBook { profile, image_folder, layer } => {
+                input.photo_book = Some(PhotoBookInput::new(profile.clone(), image_folder.clone(), *layer));
+            }
             WallpaperSource::Menu { menu } => input.menu = Some(menu.clone()),
         }
         input

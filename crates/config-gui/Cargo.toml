@@ -1,0 +1,50 @@
+[package]
+name = "wallpaper-engine-config"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "wallpaper-engine-config: standalone GTK4 configuration app - remote client for wallpaperd over GraphQL"
+
+[[bin]]
+name = "wallpaper-engine-config"
+path = "src/main.rs"
+
+[dependencies]
+async-channel.workspace = true
+clap.workspace = true
+futures-util.workspace = true
+gio.workspace = true
+glib.workspace = true
+gtk4.workspace = true
+libadwaita.workspace = true
+miette.workspace = true
+serde_json.workspace = true
+smearor-commons-geometry.workspace = true
+smearor-commons-i18n.workspace = true
+smearor-commons-layer.workspace = true
+smearor-commons-layout.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+ulid.workspace = true
+wallpaper-engine-client.workspace = true
+
+[package.metadata.deb]
+name = "wallpaper-engine-config"
+section = "utils"
+priority = "optional"
+depends = "$auto"
+extended-description = """\
+ GTK4 configuration application for the wallpaper engine daemon:
+ shows live playback state, activates scenes and edits playlists,
+ scenes and rotations through the daemon's GraphQL interface."""
+assets = [
+    ["target/release/wallpaper-engine-config", "usr/bin/wallpaper-engine-config", "755"],
+    ["packaging/wallpaper-engine-config.desktop", "usr/share/applications/wallpaper-engine-config.desktop", "644"],
+    ["README.md", "usr/share/doc/wallpaper-engine-config/README.md", "644"],
+]

@@ -1,4 +1,5 @@
 use crate::api::EffectSourceObject;
+use crate::api::PhotoBookSourceObject;
 use wallpaper_engine_model::ApplicationRef;
 use wallpaper_engine_model::ImagePath;
 use wallpaper_engine_model::MenuRef;
@@ -16,8 +17,13 @@ pub struct SourceObject {
     pub video: Option<VideoPath>,
     /// Procedural effect source (`effect` sources).
     pub effect: Option<EffectSourceObject>,
-    /// Embedded application reference (Phase-9 renderer).
+    /// Application reference (`application` sources - spawned
+    /// through the process-manager daemon).
     pub application: Option<ApplicationRef>,
+    /// Extra spawn arguments (`application` sources).
+    pub application_args: Option<Vec<String>>,
+    /// Photo-book overrides (`photoBook` sources).
+    pub photo_book: Option<PhotoBookSourceObject>,
     /// Menu reference (Phase-9 renderer).
     pub menu: Option<MenuRef>,
 }
@@ -29,6 +35,8 @@ impl From<&WallpaperSource> for SourceObject {
             video: None,
             effect: None,
             application: None,
+            application_args: None,
+            photo_book: None,
             menu: None,
         };
         match source {
@@ -44,8 +52,17 @@ impl From<&WallpaperSource> for SourceObject {
                 effect: Some(EffectSourceObject::new(name.clone(), params)),
                 ..empty
             },
-            WallpaperSource::Application { app } => Self {
+            WallpaperSource::Application { app, args } => Self {
                 application: Some(app.clone()),
+                application_args: (!args.is_empty()).then(|| args.clone()),
+                ..empty
+            },
+            WallpaperSource::PhotoBook { profile, image_folder, layer } => Self {
+                photo_book: Some(PhotoBookSourceObject {
+                    profile: profile.clone(),
+                    image_folder: image_folder.clone(),
+                    layer: *layer,
+                }),
                 ..empty
             },
             WallpaperSource::Menu { menu } => Self {

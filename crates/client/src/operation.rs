@@ -2,12 +2,12 @@
 //! path: serializes the operation payload verbatim and decodes each
 //! `next` frame's `data[field]` through serde.
 
-use std::marker::PhantomData;
 use graphql_ws_client::graphql::GraphqlOperation;
 use serde::Serialize;
 use serde::Serializer;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use std::marker::PhantomData;
 
 /// Serializes to the subscribe payload (`{query, variables,
 /// operationName}`) and decodes each `next` frame's `data[field]`

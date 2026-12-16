@@ -22,3 +22,15 @@ pub enum PlaybackState {
     /// depending on the retry policy of the renderer.
     Error,
 }
+
+impl smearor_commons_i18n::HasL10nKey for PlaybackState {
+    fn l10n_key(&self) -> &str {
+        match self {
+            Self::Playing => "state-playing",
+            Self::Paused => "state-paused",
+            Self::Stopped => "state-stopped",
+            Self::Loading => "state-loading",
+            Self::Error => "state-error",
+        }
+    }
+}

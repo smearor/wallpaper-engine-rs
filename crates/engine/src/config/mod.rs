@@ -8,6 +8,7 @@ pub use file::ConfigFile;
 pub use file::InteractionConfigFile;
 pub use file::ItemFile;
 pub use file::OrientationFile;
+pub use file::PhotoBookFile;
 pub use file::PlaylistFile;
 pub use file::RotationEntryFile;
 pub use file::RotationFile;

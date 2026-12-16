@@ -1,0 +1,35 @@
+# systemd user unit - packaging reference. The preferred way to
+# install is the daemon's own subcommand (same unit content,
+# ExecStart resolved from the running binary):
+#   wallpaperd service install [--now]
+# Manual install: copy to ~/.config/systemd/user/ and run
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now wallpaperd
+#
+# Adjust ExecStart to the installation path of the binary
+# (%h/.cargo/bin for `cargo install`, /usr/bin for a packaged install).
+# Drop interface flags into ExecStart as needed
+# (--graphql-listen, --dbus, --mcp-listen) or use --headless on
+# systems without a session compositor.
+
+[Unit]
+Description=smearor wallpaper engine daemon
+Documentation=https://github.com/smearor/wallpaper-engine-rs
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# The daemon sends READY=1 (sd_notify) once the interfaces are bound.
+Type=notify
+NotifyAccess=main
+# Restart the daemon if its engine loop stalls - the loop feeds the
+# watchdog at half this interval.
+WatchdogSec=30s
+# Budget for the graceful SIGTERM path.
+TimeoutStopSec=15s
+ExecStart=%h/.cargo/bin/wallpaperd
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=graphical-session.target

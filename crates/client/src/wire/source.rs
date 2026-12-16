@@ -4,6 +4,7 @@
 
 use crate::ClientError;
 use crate::wire::EffectSourceObject;
+use crate::wire::PhotoBookSourceObject;
 use serde::Deserialize;
 use wallpaper_engine_model::ApplicationRef;
 use wallpaper_engine_model::EffectParams;
@@ -22,8 +23,14 @@ pub(crate) struct SourceObject {
     pub video: Option<VideoPath>,
     /// Procedural effect source (`effect` sources).
     pub effect: Option<EffectSourceObject>,
-    /// Embedded application reference.
+    /// External application reference (`application` sources).
     pub application: Option<ApplicationRef>,
+    /// Extra spawn arguments (`application` sources).
+    #[serde(rename = "applicationArgs")]
+    pub application_args: Option<Vec<String>>,
+    /// Photo-book overrides (`photoBook` sources).
+    #[serde(rename = "photoBook")]
+    pub photo_book: Option<PhotoBookSourceObject>,
     /// Menu reference.
     pub menu: Option<MenuRef>,
 }
@@ -45,11 +52,21 @@ impl TryFrom<SourceObject> for WallpaperSource {
             });
         }
         if let Some(app) = object.application {
-            return Ok(WallpaperSource::Application { app });
+            return Ok(WallpaperSource::Application {
+                app,
+                args: object.application_args.unwrap_or_default(),
+            });
+        }
+        if let Some(photo_book) = object.photo_book {
+            return Ok(WallpaperSource::PhotoBook {
+                profile: photo_book.profile,
+                image_folder: photo_book.image_folder,
+                layer: photo_book.layer,
+            });
         }
         if let Some(menu) = object.menu {
             return Ok(WallpaperSource::Menu { menu });
         }
-        Err(ClientError::Shape("source must set exactly one of image/video/effect/application/menu".to_owned()))
+        Err(ClientError::Shape("source must set exactly one of image/video/effect/application/photoBook/menu".to_owned()))
     }
 }

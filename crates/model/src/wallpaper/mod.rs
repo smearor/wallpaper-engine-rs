@@ -4,6 +4,8 @@ mod id;
 mod image_path;
 mod item;
 mod menu_ref;
+mod photo_book_folder;
+mod photo_book_profile;
 mod source;
 mod video_path;
 
@@ -13,5 +15,7 @@ pub use id::WallpaperId;
 pub use image_path::ImagePath;
 pub use item::PlaylistItem;
 pub use menu_ref::MenuRef;
+pub use photo_book_folder::PhotoBookFolder;
+pub use photo_book_profile::PhotoBookProfile;
 pub use source::WallpaperSource;
 pub use video_path::VideoPath;
