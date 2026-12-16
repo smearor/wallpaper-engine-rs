@@ -89,20 +89,3 @@ cairo-rs = "0.22"
 glib = "0.22"
 gio = "0.22"
 
-
-[patch."https://github.com/smearor/smearor-commons.git"]
-smearor-commons-animation = { path = "../smearor-commons/crates/animation" }
-smearor-commons-buffer = { path = "../smearor-commons/crates/buffer" }
-smearor-commons-color = { path = "../smearor-commons/crates/color" }
-smearor-commons-daemon = { path = "../smearor-commons/crates/daemon" }
-smearor-commons-fx = { path = "../smearor-commons/crates/fx" }
-smearor-commons-font = { path = "../smearor-commons/crates/font" }
-smearor-commons-geometry = { path = "../smearor-commons/crates/geometry" }
-smearor-commons-i18n = { path = "../smearor-commons/crates/i18n" }
-smearor-commons-layer = { path = "../smearor-commons/crates/layer" }
-smearor-commons-layout = { path = "../smearor-commons/crates/layout" }
-smearor-commons-timing = { path = "../smearor-commons/crates/timing" }
-smearor-commons-xdg = { path = "../smearor-commons/crates/xdg" }
-
-[patch."https://github.com/smearor/floating-board-rs.git"]
-floating-board-model = { path = "../floating-board-rs/crates/floating-board-model" }
